@@ -6,3 +6,7 @@ boards:
   - adrv9009
   - adrv9009zu11eg
   - adrv9361z7035
+
+# Same carrier exclusions as .github/supported-boards.yml.
+exclude:
+  - ad9081/vpk180

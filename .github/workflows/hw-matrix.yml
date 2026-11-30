@@ -126,7 +126,8 @@ on:
           Repo-relative path to a yaml listing board tags this consumer
           supports. Only used when dynamic_mode is true. The file must
           contain a top-level `boards:` list of strings, e.g.
-          `boards: [ad9081, ad9084]`.
+          `boards: [ad9081, ad9084]`, and may add an `exclude:` list of
+          `<board>/<carrier>` pairs to drop.
       coordinator_api_url:
         type: string
         required: false
@@ -333,6 +334,10 @@ jobs:
           places = json.load(open(sys.argv[1]))
           supported_doc = yaml.safe_load(open(sys.argv[2])) or {}
           supported = set(supported_doc.get("boards", []))
+          # Optional `exclude:` list of "<board>/<carrier>" pairs: a place
+          # whose daughter board is supported but whose carrier has no test
+          # in this repo would otherwise get a leg that can only fail.
+          excluded = set(supported_doc.get("exclude", []))
           runner_default = sys.argv[3]
           board_tag_key = sys.argv[4]
 
@@ -372,7 +377,7 @@ jobs:
               return labels if any_ok else None
 
           online_labels = online_runner_labels()
-          matrix, skipped, no_runner = [], [], []
+          matrix, skipped, no_runner, excluded_places = [], [], [], []
           for p in places:
               tags = p.get("tags") or {}
               board = tags.get(board_tag_key)
@@ -383,6 +388,9 @@ jobs:
               # coordinator. The place stays in the manifest / coverage list,
               # but the dynamic matrix drops it so its red leg doesn't mask
               # the rest of the run. Untag the place to re-enable.
+              if f"{board}/{tags.get('carrier') or 'unknown'}" in excluded:
+                  excluded_places.append(p["name"])
+                  continue
               disabled = tags.get("disabled")
               if disabled:
                   skipped.append({"place": p["name"], "reason": str(disabled)})
@@ -405,6 +413,8 @@ jobs:
           print("available_nodes_dynamic=" + json.dumps(matrix))
           for sk in skipped:
               print(f"::warning::skipping {sk['place']!r}: disabled={sk['reason']!r}", file=sys.stderr)
+          for name in excluded_places:
+              print(f"::notice::skipping {name!r}: excluded in {sys.argv[2]}", file=sys.stderr)
           for nr in no_runner:
               print(f"::warning::skipping {nr['place']!r}: no online self-hosted runner with label {nr['label']!r}", file=sys.stderr)
           if online_labels is None:

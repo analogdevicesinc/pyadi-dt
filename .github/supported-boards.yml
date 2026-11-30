@@ -8,3 +8,11 @@ boards:
   - adrv9009zu11eg
   - daq3
   - adrv9361z7035
+
+# Places to drop although their daughter board is listed above.
+exclude:
+  # AD9081 on the VPK180 (place `vpk180`): there is no
+  # test/hw/*ad9081*vpk180*_hw.py yet. Its release ships a PDI and no XSA, so
+  # a test needs an XSA built from the HDL sources and sdtgen, which the
+  # place's runner does not have.
+  - ad9081/vpk180
