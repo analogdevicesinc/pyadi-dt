@@ -198,8 +198,43 @@ class SdtgenRunner:
         self._use_eval_mode = self._detect_eval_mode(help_text)
         self._checked = True
 
-    def run(self, xsa_path: Path, output_dir: Path, timeout: int = 120) -> Path:
+    def use_existing(self, sdt_dir: Path, output_dir: Path, postprocess: bool = True) -> Path:
+        """Copy an existing sdtgen output (``sdtgen generate_sdt``) instead of running sdtgen.
+
+        For machines without Vivado/Vitis, and to avoid running sdtgen again for the same XSA.
+        The copy in *output_dir* is normalised like a fresh sdtgen run (unless *postprocess* is
+        False). Returns the path of the copied ``system-top.dts``.
+
+        Raises:
+            SdtgenError: If *sdt_dir* holds no ``system-top.dts``.
+        """
+        sdt_dir, output_dir = Path(sdt_dir), Path(output_dir)
+        top = sdt_dir / "system-top.dts"
+        if not top.exists():
+            raise SdtgenError(f"{sdt_dir} holds no system-top.dts (not an sdtgen output)")
+        output_dir.mkdir(parents=True, exist_ok=True)
+        for src in sdt_dir.rglob("*"):
+            dst = output_dir / src.relative_to(sdt_dir)
+            if src.is_dir():
+                dst.mkdir(parents=True, exist_ok=True)
+            else:
+                # Not copy2/copymode: sdtgen marks its output read-only, the copy is edited
+                if dst.exists():
+                    dst.chmod(dst.stat().st_mode | stat.S_IWUSR)
+                dst.write_bytes(src.read_bytes())
+        if postprocess:
+            self._postprocess_generated_tree(output_dir)
+        return output_dir / "system-top.dts"
+
+    def run(
+        self, xsa_path: Path, output_dir: Path, timeout: int = 120, postprocess: bool = True
+    ) -> Path:
         """Run sdtgen and return the path to the generated base DTS file.
+
+        Args:
+            postprocess: Apply pyadi-dt's normalisation of the output (CPU clusters,
+                interrupts, memory nodes, ...). False keeps sdtgen's system device tree as
+                is, for lopper (see :mod:`adidt.xsa.parse.lopper`).
 
         Raises:
             SdtgenNotFoundError: If sdtgen is not on PATH.
@@ -235,12 +270,14 @@ class SdtgenRunner:
 
         expected = output_dir / "system-top.dts"
         if expected.exists():
-            self._postprocess_generated_tree(output_dir)
+            if postprocess:
+                self._postprocess_generated_tree(output_dir)
             return expected
 
         dts_files = sorted(output_dir.glob("*.dts"))
         if dts_files:
-            self._postprocess_generated_tree(output_dir)
+            if postprocess:
+                self._postprocess_generated_tree(output_dir)
             return dts_files[0]
 
         raise SdtgenError("sdtgen produced no .dts output")
@@ -261,6 +298,55 @@ class SdtgenRunner:
             "sdtgen generate_sdt"
         )
         return [self.binary, "-eval", eval_script]
+
+    def postprocess(self, output_dir: Path) -> None:
+        """Normalise an sdtgen output in place (what ``run(postprocess=True)`` does)."""
+        self._postprocess_generated_tree(Path(output_dir))
+
+    # AXI Quad SPI (xilinx_spi driver): the IP metadata calls ip2intc_irpt EDGE_RISING, so sdtgen
+    # and lopper emit IRQ_TYPE_EDGE_RISING (1). The output is a level, though: it stays high until
+    # the driver clears IPISR. Configured as an edge, the GIC misses an interrupt that is raised
+    # while the line is still high, and xilinx_spi waits for that transfer forever (seen on a
+    # VPK180: the AD9084's SPI hangs, and with it iiod or the boot). ADI's reference devicetrees
+    # use IRQ_TYPE_LEVEL_HIGH (4).
+    _LEVEL_IRQ_COMPATIBLES = ('"xlnx,xps-spi-2.00.a"', '"xlnx,axi-quad-spi-')
+    _NODE_OPEN_RE = re.compile(r"\{[ \t]*$")
+    _EDGE_IRQ_RE = re.compile(r"^(\s*interrupts\s*=\s*<\s*\S+\s+\S+\s+)(?:0x0*1|1)(\s*>\s*;)")
+
+    @classmethod
+    def level_trigger_spi_interrupts(cls, text: str) -> str:
+        """``interrupts = <x n 1>`` (edge) to ``<x n 4>`` (level high) in AXI Quad SPI nodes.
+
+        Only a node's own ``interrupts`` changes, not those of its child nodes (SPI devices).
+        """
+        lines = text.splitlines(keepends=True)
+        # depth of each line and, per open node, the line indexes of its own properties
+        stack, own = [], {}
+        for idx, line in enumerate(lines):
+            stripped = line.split("//")[0]
+            if stack and not cls._NODE_OPEN_RE.search(stripped):
+                own[stack[-1]].append(idx)
+            if cls._NODE_OPEN_RE.search(stripped):
+                stack.append(idx)
+                own[idx] = []
+            for _ in range(stripped.count("}")):
+                if stack:
+                    stack.pop()
+        for node, props in own.items():
+            if not any(c in lines[p] for p in props for c in cls._LEVEL_IRQ_COMPATIBLES):
+                continue
+            for p in props:
+                lines[p] = cls._EDGE_IRQ_RE.sub(r"\g<1>4\2", lines[p])
+        return "".join(lines)
+
+    def fix_interrupt_triggers(self, output_dir: Path) -> None:
+        """Apply :meth:`level_trigger_spi_interrupts` to every DTS/DTSI in *output_dir* (in place)."""
+        paths = sorted(Path(output_dir).glob("*.dts")) + sorted(Path(output_dir).glob("*.dtsi"))
+        for path in paths:
+            text = path.read_text()
+            updated = self.level_trigger_spi_interrupts(text)
+            if updated != text:
+                self._write_text_allow_readonly(path, updated)
 
     def _postprocess_generated_tree(self, output_dir: Path) -> None:
         """Apply all normalization patches to every DTS/DTSI file in *output_dir*."""

@@ -20,6 +20,19 @@ class SdtgenError(Exception):
         self.stderr = stderr
 
 
+class LopperNotFoundError(Exception):
+    """Raised when lopper (or its bundled lop files) is not installed."""
+
+
+class LopperError(Exception):
+    """Raised when lopper fails or produces no Linux devicetree."""
+
+    def __init__(self, message: str, stderr: str = ""):
+        """Initialize with a human-readable *message* and optional lopper output."""
+        super().__init__(message)
+        self.stderr = stderr
+
+
 class XsaParseError(Exception):
     """Raised when the XSA file cannot be parsed."""
 

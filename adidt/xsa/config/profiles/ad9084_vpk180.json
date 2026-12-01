@@ -1,0 +1,209 @@
+{
+  "name": "ad9084_vpk180",
+  "defaults": {
+    "jesd": {
+      "rx": {
+        "F": 2,
+        "K": 128,
+        "M": 4,
+        "L": 4,
+        "Np": 16,
+        "S": 1
+      },
+      "tx": {
+        "F": 2,
+        "K": 128,
+        "M": 4,
+        "L": 4,
+        "Np": 16,
+        "S": 1
+      }
+    },
+    "clock": {
+      "rx_device_clk_label": "hmc7044",
+      "rx_device_clk_index": 9,
+      "tx_device_clk_label": "hmc7044",
+      "tx_device_clk_index": 8,
+      "rx_b_device_clk_index": 11,
+      "tx_b_device_clk_index": 12,
+      "adf4382_output_frequency": 20000000000
+    },
+    "ad9084_board": {
+      "converter_spi": "axi_spi_2",
+      "converter_cs": 0,
+      "converter_spi_max_hz": 13000000,
+      "clock_spi": "spi0",
+      "hmc7044_cs": 1,
+      "adf4382_cs": 0,
+      "pll1_clkin_frequencies": [
+        125000000,
+        125000000,
+        125000000,
+        125000000
+      ],
+      "vcxo_hz": 125000000,
+      "pll2_output_hz": 2500000000,
+      "fpga_refclk_channel": 10,
+      "dev_clk_source": "adf4382",
+      "dev_clk_ref": "adf4382 0",
+      "dev_clk_scales": "1 10",
+      "rx_a_link_id": 4,
+      "rx_b_link_id": 6,
+      "tx_a_link_id": 0,
+      "tx_b_link_id": 2,
+      "firmware_name": "204C_M4_L4_NP16_20p0_4x4.bin",
+      "reset_gpio": 30,
+      "subclass": 1,
+      "side_b_separate_tpl": false,
+      "jrx0_physical_lane_mapping": "5 1 3 7 11 11 11 11 11 11 11 11",
+      "jtx0_logical_lane_mapping": "11 11 11 1 11 11 11 11 2 3 11 0",
+      "jrx1_physical_lane_mapping": "1 7 10 3 11 11 11 11 11 11 11 11",
+      "jtx1_logical_lane_mapping": "11 11 1 0 11 2 11 3 11 11 11 11",
+      "pulse_generator_mode": 7,
+      "oscin_buffer_mode": "0x05",
+      "hsci_label": "axi_hsci_0",
+      "hsci_auto_linkup": true,
+      "hmc7044_channels": [
+        {
+          "id": 1,
+          "name": "ADF4030_REFIN",
+          "divider": 20,
+          "driver_mode": 2
+        },
+        {
+          "id": 3,
+          "name": "ADF4030_BSYNC0",
+          "divider": 256,
+          "driver_mode": 1
+        },
+        {
+          "id": 8,
+          "name": "CORE_CLK_TX",
+          "divider": 8,
+          "driver_mode": 2
+        },
+        {
+          "id": 9,
+          "name": "CORE_CLK_RX",
+          "divider": 8,
+          "driver_mode": 2
+        },
+        {
+          "id": 10,
+          "name": "FPGA_REFCLK",
+          "divider": 8,
+          "driver_mode": 2
+        },
+        {
+          "id": 11,
+          "name": "CORE_CLK_RX_B",
+          "divider": 8,
+          "driver_mode": 2
+        },
+        {
+          "id": 12,
+          "name": "CORE_CLK_TX_B",
+          "divider": 8,
+          "driver_mode": 2
+        }
+      ],
+      "gpio_label": "axi_gpio",
+      "shared_side_b_links": true,
+      "rx_lane_rate_khz": 20625000,
+      "tx_lane_rate_khz": 20625000,
+      "rx_link_clk_hz": 312500000,
+      "tx_link_clk_hz": 312500000,
+      "rx_phy_reset_gpios": {
+        "reset-done-gpios": 32,
+        "pll-datapath-reset-gpios": 36,
+        "datapath-reset-gpios": 38
+      },
+      "tx_phy_reset_gpios": {
+        "reset-done-gpios": 33,
+        "pll-datapath-reset-gpios": 37,
+        "datapath-reset-gpios": 39
+      },
+      "adf4382_ref_clk": "clkin_125",
+      "adf4382_spi_max_hz": 5000000,
+      "adf4030": {
+        "cs": 2,
+        "refin": "hmc7044 1",
+        "vco_hz": 2500000000,
+        "bsync_hz": 9765625,
+        "bsync_secondary_hz": 12500000,
+        "autoalign_ref_channel": 0,
+        "autoalign_iterations": 6,
+        "bsync_channel": 5,
+        "channels": [
+          {
+            "id": 0,
+            "name": "ADF4030_SCLKOUT3",
+            "auto_align": true,
+            "rcm": 1,
+            "link_rx": true,
+            "float_rx": true
+          },
+          {
+            "id": 1,
+            "name": "BSYNC1_DEBUG",
+            "input_output_reconfig": true,
+            "rcm": 62,
+            "link_rx": true,
+            "float_rx": true,
+            "output_en": true
+          },
+          {
+            "id": 2,
+            "name": "BSYNC2_DEBUG",
+            "input_output_reconfig": true,
+            "rcm": 62,
+            "link_rx": true,
+            "float_rx": true
+          },
+          {
+            "id": 5,
+            "name": "APOLLO_SYSREF",
+            "auto_align": true,
+            "output_en": true,
+            "input_output_reconfig": true,
+            "rcm": 1,
+            "link_rx": true,
+            "float_rx": true
+          },
+          {
+            "id": 8,
+            "name": "SYSREF_IN_F",
+            "auto_align": true,
+            "output_en": true,
+            "link_rx": true,
+            "float_rx": true,
+            "input_output_reconfig": true
+          },
+          {
+            "id": 9,
+            "name": "SYSREF_OUT_FMC",
+            "output_en": true,
+            "input_output_reconfig": true,
+            "rcm": 62
+          }
+        ]
+      },
+      "hsci_clkgen_label": "axi_hsci_clkgen",
+      "rx_data_offload_label": "apollo_rx_data_offload_i_data_offload",
+      "tx_data_offload_label": "apollo_tx_data_offload_i_data_offload",
+      "sysid_label": "axi_sysid_0",
+      "converter_extra_props": [
+        "adi,jtx-ser-amplitude = <0>",
+        "adi,jtx-ser-pre-emphasis = <2>",
+        "adi,jtx-ser-post-emphasis = <1>",
+        "adi,invalid-en",
+        "adi,gpio-quick-config = <0>",
+        "adi,gpio-hop-terminal = <17 18>",
+        "adi,gpio-hop-slice = <19 20 21>",
+        "adi,gpio-hop-side = <22>",
+        "adi,gpio-hop-block = <23 24 25>",
+        "adi,gpio-hop-profile = <26 27 28 29 30>"
+      ]
+    }
+  }
+}

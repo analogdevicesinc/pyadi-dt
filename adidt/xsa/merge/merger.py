@@ -681,6 +681,9 @@ class DtsMerger:
                     str(dts_path.parent),
                     "-I",
                     str(dts_path.parent / "base"),
+                    # sdtgen puts the dt-bindings headers in include/ of its output
+                    "-I",
+                    str(dts_path.parent / "base" / "include"),
                     str(dts_path),
                     str(preprocessed),
                 ]

@@ -7,11 +7,12 @@ from typing import Any
 
 from .config.pipeline_config import PipelineConfig
 from .config.profiles import ProfileManager, merge_profile_defaults
+from .parse.lopper import LopperRunner
 from .parse.sdtgen import SdtgenRunner
 from .parse.topology import XsaParser, XsaTopology
 from .build.node_builder import NodeBuilder
 from .build.builders.declarative import DESIGN_KEY
-from .build.board_fixups import apply_board_fixups
+from .build.board_fixups import apply_board_fixups, apply_platform_board_io
 from .merge.merger import DtsMerger
 from .validate.dts_lint import DtsLinter
 from .validate.reference import ReferenceManifestExtractor
@@ -40,6 +41,8 @@ class XsaPipeline:
         lint: bool = False,
         strict_lint: bool = False,
         output_format: str = "default",
+        sdt_dir: Path | None = None,
+        linux_dt: str = "normalize",
     ) -> dict[str, Path]:
         """Run the full pipeline.
 
@@ -79,6 +82,14 @@ class XsaPipeline:
                 merged outputs.  ``"petalinux"`` additionally generates a
                 ``system-user.dtsi`` and ``device-tree.bbappend`` suitable
                 for dropping into a PetaLinux project.
+            sdt_dir: Existing ``sdtgen generate_sdt`` output for *xsa_path*. When given,
+                sdtgen is not run (no Vivado/Vitis needed; the XSA is still parsed for its
+                topology).
+            linux_dt: How the Linux devicetree is made from sdtgen's system device tree.
+                ``"lopper"``: lopper's ``gen_domain_dts`` for the APU domain
+                (:class:`~adidt.xsa.parse.lopper.LopperRunner`), then the carrier's PS board
+                IO (:func:`~adidt.xsa.build.board_fixups.apply_platform_board_io`).
+                ``"normalize"`` (default): pyadi-dt's own normalisation of the sdtgen tree.
 
         Returns:
             Dict always containing ``"base_dir"``, ``"overlay"``, and
@@ -104,11 +115,29 @@ class XsaPipeline:
         base_dir = output_dir / "base"
         base_dir.mkdir(exist_ok=True)
 
-        base_dts_path = SdtgenRunner().run(xsa_path, base_dir, timeout=sdtgen_timeout)
+        # sdtgen's system device tree: normalised by pyadi-dt, or left as is for lopper
+        use_lopper = self._use_lopper(linux_dt)
+        sdtgen = SdtgenRunner()
+        if sdt_dir is not None:
+            base_dts_path = sdtgen.use_existing(sdt_dir, base_dir, postprocess=not use_lopper)
+        elif use_lopper:
+            base_dts_path = sdtgen.run(
+                xsa_path, base_dir, timeout=sdtgen_timeout, postprocess=False
+            )
+        else:
+            base_dts_path = sdtgen.run(xsa_path, base_dir, timeout=sdtgen_timeout)
 
         topology = XsaParser().parse(xsa_path)
         if isinstance(cfg, PipelineConfig):
             cfg = cfg.to_dict(converter_family=topology.inferred_converter_family())
+        if use_lopper:
+            base_dts_path = LopperRunner().run(
+                base_dts_path, base_dir, platform=topology.inferred_platform()
+            )
+            # The carrier's PS wiring (USB role, SD, PHY), which the XSA does not describe
+            apply_platform_board_io(topology.inferred_platform(), base_dts_path)
+        sdtgen.fix_interrupt_triggers(base_dir)
+
         inferred_name = self._derive_name(topology)
         name = profile or inferred_name
         safe_name = re.sub(r"[^\w\-.]", "_", name)  # Same logic as visualizer
@@ -323,6 +352,15 @@ class XsaPipeline:
             "system_user_dtsi": dtsi_path,
             "bbappend": bbappend_path,
         }
+
+    @staticmethod
+    def _use_lopper(linux_dt: str) -> bool:
+        """Whether the Linux devicetree comes from lopper (see ``run``'s *linux_dt*)."""
+        if linux_dt == "lopper":
+            return True
+        if linux_dt == "normalize":
+            return False
+        raise ValueError(f"linux_dt must be 'lopper' or 'normalize', not {linux_dt!r}")
 
     def _derive_name(self, topology: XsaTopology) -> str:
         """Return a ``"<converter_family>_<platform>"`` name string inferred from the topology.

@@ -82,6 +82,11 @@ class AD9084(MxFEDevice[AD9084Adc, AD9084Dac]):
     # --- Coupled properties (gpio_label / phandle references) ----------
     reset_gpio: Annotated[int | None, DtSkip()] = None
     hsci_label: Annotated[str | None, DtSkip()] = None
+    # ``io-channels`` / ``io-channel-names`` verbatim (e.g. ``<&adf4030 5>, <&adf4382 0>``)
+    io_channels_str: Annotated[str | None, DtSkip()] = None
+    io_channel_names_str: Annotated[str | None, DtSkip()] = None
+    # Further properties, verbatim (e.g. ``adi,jtx-ser-amplitude = <0>;``, ``adi,invalid-en;``)
+    extra_props: Annotated[list[str], DtSkip()] = Field(default_factory=list)
 
     # --- Python-only state ---------------------------------------------
     adc: Annotated[AD9084Adc, DtSkip()] = Field(default_factory=AD9084Adc)
@@ -138,6 +143,15 @@ class AD9084(MxFEDevice[AD9084Adc, AD9084Dac]):
         jesd204_inputs = ctx.get("jesd204_inputs")
         if jesd204_inputs:
             lines.append(f"jesd204-inputs = {jesd204_inputs};")
+
+        if self.io_channels_str:
+            lines.append(f"io-channels = {self.io_channels_str};")
+            if self.io_channel_names_str:
+                lines.append(f"io-channel-names = {self.io_channel_names_str};")
+
+        for prop in self.extra_props:
+            prop = prop.strip()
+            lines.append(prop if prop.endswith(";") else f"{prop};")
 
         return lines
 
