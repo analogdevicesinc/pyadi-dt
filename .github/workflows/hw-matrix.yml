@@ -195,7 +195,7 @@ jobs:
       available_nodes_dynamic: ${{ steps.probe_dynamic.outputs.available_nodes_dynamic }}
       coordinator_api_url: ${{ steps.probe_dynamic.outputs.coordinator_api_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Validate manifest against schema
         if: ${{ !inputs.dynamic_mode }}
@@ -428,7 +428,7 @@ jobs:
       group: hw-place-${{ inputs.coordinator }}-${{ matrix.node.place }}
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Check direct-mode LG_ENV on runner
         id: check_direct_env
@@ -544,7 +544,7 @@ jobs:
       group: hw-place-${{ inputs.coordinator }}-${{ matrix.node.place }}
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup uv venv
         uses: tfcollins/labgrid-plugins/.github/actions/setup-uv-venv@3f6cd9321f2d54edf2110f1d91a3af582ea368d7
@@ -660,7 +660,7 @@ jobs:
       group: hw-place-${{ inputs.coordinator }}-${{ matrix.node.place }}
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup uv venv
         uses: tfcollins/labgrid-plugins/.github/actions/setup-uv-venv@3f6cd9321f2d54edf2110f1d91a3af582ea368d7
