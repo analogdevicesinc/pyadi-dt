@@ -427,6 +427,46 @@ def test_run_sanitizes_non_ddr_memory_nodes(tmp_path):
     )
 
 
+def test_versal_noc_ddr_stays_linux_memory():
+    """Versal DDR is the NoC node: it must keep device_type and both 64-bit ranges.
+
+    Without device_type Linux finds no RAM and panics at once ("Failed to allocate page table page").
+    """
+    text = (
+        "/ {\n"
+        "\taxi_noc_0_ddr_memory: memory@00000000 {\n"
+        '\t\tcompatible = "xlnx,axi-noc-1.1";\n'
+        '\t\txlnx,ip-name = "axi_noc";\n'
+        '\t\tdevice_type = "memory";\n'
+        "\t\treg = <0x0 0x00000000 0x0 0x80000000>, <0x00000008 0x00000000 0x0 0x80000000>;\n"
+        '\t\tmemory_type = "memory";\n'
+        "\t};\n"
+        "\tsys_cips_pspmc_0_psv_ocm_ram_0_memory: memory@FFFC0000 {\n"
+        '\t\tcompatible = "xlnx,psv-ocm-ram-0-1.0" , "mmio-sram";\n'
+        '\t\tdevice_type = "memory";\n'
+        "\t\treg = <0x0 0xFFFC0000 0x0 0x40000>;\n"
+        "\t};\n"
+        "};\n"
+    )
+    out = SdtgenRunner()._normalize_cpu_and_interrupt_nodes(text, "gic_a72")
+    ddr, ocm = out.split("sys_cips_pspmc_0_psv_ocm_ram_0_memory")
+    assert 'device_type = "memory";' in ddr
+    assert "reg = <0x0 0x00000000 0x0 0x80000000>, <0x00000008 0x00000000 0x0 0x80000000>;" in ddr
+    assert 'device_type = "memory";' not in ocm
+
+
+def test_versal_noc_ddr_gets_device_type_when_missing():
+    text = (
+        "\tmemory@00000000 {\n"
+        '\t\tcompatible = "xlnx,axi-noc-1.0";\n'
+        "\t\treg = <0x0 0x0 0x0 0x80000000>;\n"
+        "\t};\n"
+    )
+    out = SdtgenRunner()._normalize_cpu_and_interrupt_nodes(text)
+    assert 'device_type = "memory";' in out
+    assert "reg = <0x0 0x0 0x0 0x80000000>;" in out
+
+
 def test_run_adds_missing_gem3_iommu_property(tmp_path):
     xsa = tmp_path / "design.xsa"
     xsa.write_bytes(b"fake")
@@ -558,3 +598,42 @@ def test_run_normalizes_versal_tree(tmp_path):
         assert f'&{label} {{\n\tstatus = "disabled";\n}};' in top
     assert "&serial0" not in top
     assert "&gic_a72" not in top
+
+
+_QSPI_NODE = """\
+\t\taxi_spi_2: axi_quad_spi@a4a80000 {
+\t\t\tinterrupt-names = "ip2intc_irpt";
+\t\t\tcompatible = "xlnx,axi-quad-spi-3.2", "xlnx,xps-spi-2.00.a";
+\t\t\tinterrupt-parent = <&gic>;
+\t\t\tinterrupts = <0x0 0x5d 0x1>;
+\t\t\tad9084@0 {
+\t\t\t\tcompatible = "adi,ad9084";
+\t\t\t\tinterrupts = <0x0 0x10 0x1>;
+\t\t\t};
+\t\t};
+\t\taxi_jesd204_rx@a4a90000 {
+\t\t\tcompatible = "adi,axi-jesd204-rx-1.0";
+\t\t\tinterrupts = <0 95 1>;
+\t\t};
+"""
+
+
+def test_axi_quad_spi_interrupt_made_level_high():
+    out = SdtgenRunner.level_trigger_spi_interrupts(_QSPI_NODE)
+    assert "\t\t\tinterrupts = <0x0 0x5d 4>;\n" in out
+    # children of the SPI controller and other nodes keep their trigger type
+    assert "interrupts = <0x0 0x10 0x1>;" in out
+    assert "interrupts = <0 95 1>;" in out
+
+
+def test_axi_quad_spi_interrupt_decimal_and_level_untouched():
+    dec = _QSPI_NODE.replace("<0x0 0x5d 0x1>", "<0 93 1>")
+    assert "interrupts = <0 93 4>;" in SdtgenRunner.level_trigger_spi_interrupts(dec)
+    level = _QSPI_NODE.replace("<0x0 0x5d 0x1>", "<0 93 4>")
+    assert SdtgenRunner.level_trigger_spi_interrupts(level) == level
+
+
+def test_fix_interrupt_triggers_rewrites_files(tmp_path):
+    (tmp_path / "pl.dtsi").write_text(_QSPI_NODE)
+    SdtgenRunner().fix_interrupt_triggers(tmp_path)
+    assert "interrupts = <0x0 0x5d 4>;" in (tmp_path / "pl.dtsi").read_text()

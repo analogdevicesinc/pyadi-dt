@@ -17,7 +17,7 @@ from ....model.board_model import (
     FpgaConfig,
     JesdLinkModel,
 )
-from ....devices.clocks import ADF4382, HMC7044, ClockChannel
+from ....devices.clocks import ADF4030, ADF4030Channel, ADF4382, HMC7044, ClockChannel
 from ....devices.converters import AD9084
 from ...._utils import coerce_board_int
 from ....devices.fpga_ip import (
@@ -27,6 +27,10 @@ from ....devices.fpga_ip import (
 )
 from ....model.renderer import BoardModelRenderer
 from ...parse.topology import XsaTopology
+
+
+# Versal: the JESD204 PHY is a GT wizard (no ADXCVR), link and lane clocks are fixed clocks
+_VERSAL_PLATFORMS = {"vpk180", "vck190"}
 
 
 class AD9084Builder:
@@ -109,6 +113,17 @@ class AD9084Builder:
         # Firmware / profile
         firmware_name = board_cfg.get("firmware_name")
         reset_gpio = board_cfg.get("reset_gpio")
+        # GPIO controller of the reset lines (e.g. ``axi_gpio`` on VPK180)
+        gpio_label = str(board_cfg.get("gpio_label", gpio_label))
+
+        # Versal designs: fixed-clock link/lane clocks instead of ADXCVR outputs, PHY resets
+        # through GPIOs (``rx_phy_reset_gpios`` / ``tx_phy_reset_gpios``: property -> line).
+        fixed_link_clocks = bool(
+            board_cfg.get("fixed_link_clocks", platform in _VERSAL_PLATFORMS)
+        )
+        # One AXI JESD204 core per direction carrying the links of both sides (NUM_LINKS=2):
+        # the side B link ids are announced by the converter without a side B core.
+        shared_side_b_links = bool(board_cfg.get("shared_side_b_links", False))
 
         # --- Categorise JESD instances from topology ---
         rx_a_jesd = rx_b_jesd = tx_a_jesd = tx_b_jesd = None
@@ -211,8 +226,8 @@ class AD9084Builder:
             is_rx = direction == "rx"
             gt_prefix = "rx" if is_rx else "tx"
 
-            # ADXCVR context
-            xcvr_ctx = build_adxcvr_ctx(
+            # ADXCVR context (none on Versal: GT wizard PHY with fixed link/lane clocks)
+            xcvr_ctx = None if fixed_link_clocks else build_adxcvr_ctx(
                 label=lk["xcvr_label"],
                 sys_clk_select=lk["sys_clk_select"],
                 out_clk_select=lk["out_clk_select"],
@@ -240,10 +255,22 @@ class AD9084Builder:
 
             axi_clk = ps_clk_str
             dev_idx_str = f" {dev_idx}" if dev_idx is not None else ""
-            clocks_str = (
-                f"{axi_clk}, <&{lk['xcvr_label']} 1>, "
-                f"<&{dev_label}{dev_idx_str}>, <&{lk['xcvr_label']} 0>"
-            )
+            if fixed_link_clocks:
+                clocks_str = (
+                    f"{axi_clk}, <&{dev_label}{dev_idx_str}>, "
+                    f"<&{direction}{variant}_fixed_link_clk>, <&{direction}{variant}_fixed_linerate>"
+                )
+                clock_names_str = '"s_axi_aclk", "device_clk", "link_clk", "lane_clk"'
+                clock_output_name = f"jesd_{direction}{variant}_lane_clk"
+                jesd_inputs = f"{dev_label} 0 {lk['link_id']}"
+            else:
+                clocks_str = (
+                    f"{axi_clk}, <&{lk['xcvr_label']} 1>, "
+                    f"<&{dev_label}{dev_idx_str}>, <&{lk['xcvr_label']} 0>"
+                )
+                clock_names_str = '"s_axi_aclk", "link_clk", "device_clk", "lane_clk"'
+                clock_output_name = None
+                jesd_inputs = f"{lk['xcvr_label']} 0 {lk['link_id']}"
 
             f_val = rx_f if is_rx else tx_f
             k_val = rx_k if is_rx else tx_k
@@ -252,11 +279,11 @@ class AD9084Builder:
                 label=lk["jesd_label"],
                 direction=direction,
                 clocks_str=clocks_str,
-                clock_names_str='"s_axi_aclk", "link_clk", "device_clk", "lane_clk"',
-                clock_output_name=None,
+                clock_names_str=clock_names_str,
+                clock_output_name=clock_output_name,
                 f=f_val,
                 k=k_val,
-                jesd204_inputs=f"{lk['xcvr_label']} 0 {lk['link_id']}",
+                jesd204_inputs=jesd_inputs,
                 converter_resolution=None,
                 converters_per_device=None,
                 bits_per_sample=None,
@@ -337,6 +364,30 @@ class AD9084Builder:
         adf4382_cs = board_cfg.get("adf4382_cs")
         clkin0_ref = "clkin_125" if adf4382_cs is not None else None
 
+        # ADF4030 (SYSREF/BSYNC provider of JESD204 subclass 1 designs)
+        adf4030_cfg = dict(board_cfg.get("adf4030") or {})
+        adf4030 = None
+        if adf4030_cfg:
+            adf4030 = ADF4030(
+                label="adf4030",
+                spi_max_hz=int(adf4030_cfg.get("spi_max_hz", 1_000_000)),
+                spi_3wire=bool(adf4030_cfg.get("spi_3wire", True)),
+                jesd204_max_sysref_hz=int(adf4030_cfg.get("jesd204_max_sysref_hz", 2_000_000)),
+                vco_hz=int(adf4030_cfg.get("vco_hz", 2_500_000_000)),
+                bsync_hz=int(adf4030_cfg.get("bsync_hz", 9_765_625)),
+                autoalign_ref_channel=adf4030_cfg.get("autoalign_ref_channel"),
+                autoalign_iterations=adf4030_cfg.get("autoalign_iterations"),
+                bsync_secondary_hz=adf4030_cfg.get("bsync_secondary_hz"),
+                refin_str=f"<&{adf4030_cfg.get('refin', 'hmc7044 1')}>",
+                bsync_channels=[ADF4030Channel(**ch) for ch in adf4030_cfg.get("channels", [])],
+            )
+        # With an ADF4030 the HMC7044 takes SYSREF from it instead of providing it
+        hmc_jesd_inputs = None
+        if adf4030 is not None:
+            hmc_jesd_inputs = ", ".join(
+                f"<&adf4030 0 {lk['link_id']}>" for lk in _links if not lk["variant"]
+            )
+
         hmc7044 = HMC7044(
             label="hmc7044",
             spi_max_hz=int(board_cfg.get("hmc7044_spi_max_hz", 1_000_000)),
@@ -347,7 +398,8 @@ class AD9084Builder:
             pll2_output_hz=pll2_output_hz,
             channels=channels_map,
             raw_channels=raw_channels,
-            jesd204_sysref_provider=True,
+            jesd204_sysref_provider=adf4030 is None,
+            jesd204_inputs_str=hmc_jesd_inputs,
             jesd204_max_sysref_hz=int(
                 board_cfg.get("jesd204_max_sysref_hz", 2_000_000)
             ),
@@ -378,10 +430,10 @@ class AD9084Builder:
             )
             adf4382 = ADF4382(
                 label="adf4382",
-                spi_max_hz=1_000_000,
+                spi_max_hz=int(board_cfg.get("adf4382_spi_max_hz", 1_000_000)),
                 spi_3wire=True,
                 power_up_frequency=adf4382_freq,
-                clks_str="<&hmc7044 1>",
+                clks_str=f"<&{board_cfg.get('adf4382_ref_clk', 'hmc7044 1')}>",
                 clock_output_names_str='"adf4382_out_clk"',
             )
             components.append(
@@ -404,17 +456,43 @@ class AD9084Builder:
             )
         )
 
+        if adf4030 is not None:
+            adf4030_cs = int(adf4030_cfg.get("cs", 2))
+            components.append(
+                ComponentModel(
+                    role="clock_sync",
+                    part="adf4030",
+                    spi_bus=str(adf4030_cfg.get("spi", clock_spi)),
+                    spi_cs=adf4030_cs,
+                    rendered=adf4030.render_dt(cs=adf4030_cs),
+                )
+            )
+
         # --- AD9084 converter ---
         tpl_inputs = []
         all_link_ids = []
         for lk in _links:
             tpl_inputs.append(f"<&{lk['tpl_label']} 0 {lk['link_id']}>")
             all_link_ids.append(str(lk["link_id"]))
+        if shared_side_b_links:
+            # TX A, TX B, RX A, RX B (the order of the ADI reference devicetrees)
+            all_link_ids = [
+                str(i) for i in (tx_a_link_id, tx_b_link_id, rx_a_link_id, rx_b_link_id)
+            ]
 
         dev_clk_ref = board_cfg.get("dev_clk_ref")
         if not dev_clk_ref:
             dev_clk_ref = f"hmc7044 {int(board_cfg.get('dev_clk_channel', 9))}"
         dev_clk_scales = board_cfg.get("dev_clk_scales")
+
+        # Subclass 1 with an ADF4030: the converter reads BSYNC (and the ADF4382 clock) as IIO channels
+        io_channels_str = io_channel_names_str = None
+        if adf4030 is not None:
+            io = [(f"<&adf4030 {int(adf4030_cfg.get('bsync_channel', 5))}>", '"bsync"')]
+            if adf4382_cs is not None:
+                io.append(("<&adf4382 0>", '"clk"'))
+            io_channels_str = ", ".join(ref for ref, _ in io)
+            io_channel_names_str = ", ".join(name for _, name in io)
 
         ad9084 = AD9084(
             label=ad9084_spi_label,
@@ -430,6 +508,9 @@ class AD9084Builder:
             jtx1_logical_lane_mapping=board_cfg.get("jtx1_logical_lane_mapping"),
             hsci_label=board_cfg.get("hsci_label"),
             hsci_auto_linkup=bool(board_cfg.get("hsci_auto_linkup", False)),
+            io_channels_str=io_channels_str,
+            io_channel_names_str=io_channel_names_str,
+            extra_props=list(board_cfg.get("converter_extra_props") or []),
         )
         ad9084_rendered = ad9084.render_dt(
             cs=converter_cs,
@@ -463,22 +544,98 @@ class AD9084Builder:
                 "\t};"
             )
 
+        if fixed_link_clocks:
+            jesd204c = bool(board_cfg.get("jesd204c", True))
+            for lk in _links:
+                d, v = lk["direction"], lk["variant"]
+                lane_khz = board_cfg.get(f"{d}_lane_rate_khz")
+                if lane_khz is None:
+                    raise ValueError(
+                        f"ad9084_board.{d}_lane_rate_khz is required for fixed link clocks"
+                    )
+                lane_khz = int(lane_khz)
+                # 204C: 64b/66b, link clock = lane rate / 66 (204B: 8b/10b, / 40);
+                # an explicit None (e.g. overriding a profile default) also means "derive"
+                link_hz = board_cfg.get(f"{d}_link_clk_hz")
+                if link_hz is None:
+                    link_hz = lane_khz * 1000 // (66 if jesd204c else 40)
+                link_hz = int(link_hz)
+                for label, name, freq in (
+                    (f"{d}{v}_fixed_linerate", f"{d}{v}_lane_clk", lane_khz),
+                    (f"{d}{v}_fixed_link_clk", f"{d}{v}_link_clk", link_hz),
+                ):
+                    node = label.replace("_", "-")
+                    extra_nodes.append(
+                        f"\t{label}: {node} {{\n"
+                        "\t\t#clock-cells = <0>;\n"
+                        '\t\tcompatible = "fixed-clock";\n'
+                        f"\t\tclock-frequency = <{freq}>;\n"
+                        f'\t\tclock-output-names = "{name}";\n'
+                        "\t};"
+                    )
+                resets = board_cfg.get(f"{d}_phy_reset_gpios") or {}
+                if resets and not v:
+                    props = "".join(
+                        f"\t\t{prop} = <&{gpio_label} {int(line)} 0>;\n"
+                        for prop, line in resets.items()
+                    )
+                    extra_nodes.append(f"\t&{lk['jesd_label']} {{\n{props}\t}};")
+
         hsci_label = board_cfg.get("hsci_label")
         if hsci_label:
             hsci_speed = int(board_cfg.get("hsci_speed_mhz", 800))
-            hsci_clk_label = next(
+            hsci_clk_label = board_cfg.get("hsci_clkgen_label") or next(
                 (c.name.replace("-", "_") for c in topology.clkgens),
                 "axi_hsci_clkgen",
             )
+            hsci_clk_ref = (
+                f"<&{hsci_clk_label}>" if fixed_link_clocks else f"<&{hsci_clk_label} 0>"
+            )
+            if fixed_link_clocks:
+                # sdtgen leaves the ADI clkgen with a generic compatible
+                extra_nodes.append(
+                    f"\t&{hsci_clk_label} {{\n"
+                    "\t\t/delete-property/ compatible;\n"
+                    '\t\tcompatible = "adi,axi-clkgen-2.00.a";\n'
+                    "\t\t#clock-cells = <0>;\n"
+                    f"\t\tclocks = {ps_clk_str}, {ps_clk_str};\n"
+                    '\t\tclock-names = "s_axi_aclk", "clkin1";\n'
+                    '\t\tclock-output-names = "hsci_clkgen";\n'
+                    "\t};"
+                )
             extra_nodes.append(
                 f"\t&{hsci_label} {{\n"
                 "\t\t/delete-property/ compatible;\n"
                 '\t\tcompatible = "adi,axi-hsci-1.0.a";\n'
-                f"\t\tclocks = <&{hsci_clk_label} 0>;\n"
+                f"\t\tclocks = {hsci_clk_ref};\n"
                 '\t\tclock-names = "pclk";\n'
                 f"\t\tadi,hsci-interface-speed-mhz = <{hsci_speed}>;\n"
                 "\t};"
             )
+
+        # ADI IP that sdtgen leaves with generic compatibles (labels from the board config)
+        for key, compatible in (
+            ("rx_data_offload_label", "adi,axi-data-offload-1.0.a"),
+            ("tx_data_offload_label", "adi,axi-data-offload-1.0.a"),
+            ("sysid_label", "adi,axi-sysid-1.00.a"),
+        ):
+            label = board_cfg.get(key)
+            if label:
+                extra_nodes.append(
+                    f"\t&{label} {{\n"
+                    "\t\t/delete-property/ compatible;\n"
+                    f'\t\tcompatible = "{compatible}";\n'
+                    "\t};"
+                )
+        tx_offload = board_cfg.get("tx_data_offload_label")
+        if tx_offload:
+            for lk in _links:
+                if lk["direction"] == "tx" and not lk["variant"]:
+                    extra_nodes.append(
+                        f"\t&{lk['tpl_label']} {{\n"
+                        f"\t\tadi,axi-data-offload-connected = <&{tx_offload}>;\n"
+                        "\t};"
+                    )
 
         # --- Determine addr_cells from platform ---
         addr_cells = platform_info(platform).addr_cells

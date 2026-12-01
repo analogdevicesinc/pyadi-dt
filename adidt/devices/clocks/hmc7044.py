@@ -50,6 +50,9 @@ class HMC7044(ClockDevice):
     # ``clkin0_ref`` drives a coupled (clocks, clock-names) pair emitted
     # by :meth:`extra_dt_lines`; it is not a bare DT property.
     clkin0_ref: Annotated[str | None, DtSkip()] = None
+    # ``jesd204-inputs`` verbatim, e.g. ``<&adf4030 0 4>, <&adf4030 0 0>`` when an
+    # ADF4030 provides SYSREF (the HMC7044 then is no sysref provider).
+    jesd204_inputs_str: Annotated[str | None, DtSkip()] = None
 
     # --- PLL1 -----------------------------------------------------------
     pll1_clkin_frequencies: list[int] = Field(
@@ -145,6 +148,8 @@ class HMC7044(ClockDevice):
             lines.append(f"adi,gpi-controls = <{_fmt_hex_bytes(self.gpi_controls)}>;")
         if self.gpo_controls:
             lines.append(f"adi,gpo-controls = <{_fmt_hex_bytes(self.gpo_controls)}>;")
+        if self.jesd204_inputs_str:
+            lines.append(f"jesd204-inputs = {self.jesd204_inputs_str};")
         return lines
 
     def render_dt(self, *, cs: int) -> str:

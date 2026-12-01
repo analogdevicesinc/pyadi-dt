@@ -32,7 +32,7 @@ def cfg():
     return json.loads(FIXTURE_CFG.read_text())
 
 
-def _fake_sdtgen_run(xsa_path, output_dir, timeout=120):
+def _fake_sdtgen_run(xsa_path, output_dir, timeout=120, postprocess=True):
     dts = output_dir / "system-top.dts"
     dts.write_text(
         "/dts-v1/;\n/ {\n\tamba: axi {\n\t\t#address-cells = <2>;\n\t};\n};\n"

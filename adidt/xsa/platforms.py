@@ -109,6 +109,7 @@ _PART_TO_PLATFORM: tuple[tuple[str, str | None, str], ...] = (
     ("zu3eg", None, "zcu104"),
     ("xck26", None, "kv260"),
     ("vp1202", None, "vpk180"),
+    ("vp1802", None, "vpk180"),  # VPK180 production part
     ("vc1902", None, "vck190"),
     ("vm1802", None, "vmk180"),
     ("vu9p", None, "vcu118"),

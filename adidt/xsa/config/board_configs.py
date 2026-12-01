@@ -389,6 +389,31 @@ class AD9084BoardConfig:
     hsci_label: Optional[str] = None
     hsci_speed_mhz: int = 800
     hsci_auto_linkup: bool = False
+    # Reset GPIO controller (e.g. ``axi_gpio``); default: the platform's
+    gpio_label: Optional[str] = None
+    # Versal (VPK180/VCK190): GT wizard PHY, fixed-clock link/lane clocks, GPIO PHY resets
+    fixed_link_clocks: Optional[bool] = None
+    jesd204c: bool = True
+    rx_lane_rate_khz: Optional[int] = None
+    tx_lane_rate_khz: Optional[int] = None
+    rx_link_clk_hz: Optional[int] = None
+    tx_link_clk_hz: Optional[int] = None
+    rx_phy_reset_gpios: Optional[dict[str, int]] = None
+    tx_phy_reset_gpios: Optional[dict[str, int]] = None
+    # One JESD204 core per direction carries the side A and side B links
+    shared_side_b_links: bool = False
+    # ADF4382 reference clock (phandle + cells, e.g. ``clkin_125``) and SPI speed
+    adf4382_ref_clk: Optional[str] = None
+    adf4382_spi_max_hz: Optional[int] = None
+    # ADF4030 SYSREF/BSYNC provider (subclass 1): cs, refin, vco_hz, bsync_hz, channels, ...
+    adf4030: Optional[dict[str, Any]] = None
+    # ADI IP left with generic compatibles by sdtgen (Versal), and the TX data offload of the TPL
+    hsci_clkgen_label: Optional[str] = None
+    rx_data_offload_label: Optional[str] = None
+    tx_data_offload_label: Optional[str] = None
+    sysid_label: Optional[str] = None
+    # Further converter properties, verbatim
+    converter_extra_props: Optional[list[str]] = None
 
     def __post_init__(self) -> None:
         _validate_non_empty_str(self.converter_spi, "converter_spi")

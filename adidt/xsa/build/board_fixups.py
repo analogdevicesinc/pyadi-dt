@@ -60,6 +60,80 @@ def apply_board_fixups(profile: str | None, base_dir: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Platform board IO (what the carrier board defines, whatever the design)
+# ---------------------------------------------------------------------------
+
+# The XSA describes the PS but not how the carrier wires it. Taken from the kernel's
+# board devicetree (arch/arm64/boot/dts/xilinx/versal-vpk180-revA.dts), which ADI's
+# reference devicetrees include.  USB matters most: without dr_mode = "host" the
+# controller comes up as OTG, Kuiper starts its USB gadget (ttyGS0, iio_ffs) and,
+# with no USB host attached, the serial console getty and the network iiod break.
+_PLATFORM_BOARD_IO: dict[str, str] = {
+    "vpk180": r'''
+&usb0 { status = "okay"; };
+&dwc3_0 { /* USB 2.0 host */
+	status = "okay";
+	dr_mode = "host";
+	maximum-speed = "high-speed";
+	snps,dis_u2_susphy_quirk;
+	snps,dis_u3_susphy_quirk;
+	snps,usb3_lpm_capable;
+};
+&sdhci1 {
+	status = "okay";
+	xlnx,mio-bank = <1>;
+	no-1-8-v;
+	clk-phase-sd-hs = <111>, <48>;
+	clk-phase-uhs-sdr25 = <114>, <48>;
+	clk-phase-uhs-ddr50 = <126>, <36>;
+};
+&i2c1 {
+	status = "okay";
+	clock-frequency = <100000>;
+	adidt_vpk180_eeprom: eeprom@54 { /* u34 - m24128 16kB */
+		compatible = "st,24c128", "atmel,24c128";
+		reg = <0x54>;
+	};
+};
+&gem0 {
+	status = "okay";
+	phy-handle = <&adidt_vpk180_phy1>; /* u198 */
+	phy-mode = "rgmii-id";
+	mdio {
+		#address-cells = <1>;
+		#size-cells = <0>;
+		adidt_vpk180_phy1: phy@1 {
+			#phy-cells = <1>;
+			compatible = "ethernet-phy-id2000.a231";
+			reg = <1>;
+			ti,rx-internal-delay = <0xb>;
+			ti,tx-internal-delay = <0xa>;
+			ti,fifo-depth = <1>;
+			ti,dp83867-rxctrl-strap-quirk;
+		};
+	};
+};
+''',
+}
+
+
+def apply_platform_board_io(platform: str | None, dts_path: Path) -> bool:
+    """Append the carrier board's IO settings for *platform* to the base DTS *dts_path*.
+
+    Idempotent (marked by a comment). Returns whether the platform has board IO.
+    """
+    fragment = _PLATFORM_BOARD_IO.get(platform or "")
+    if fragment is None:
+        return False
+    marker = f"/* pyadi-dt {platform} board IO */"
+    text = dts_path.read_text()
+    if marker not in text:
+        dts_path.write_text(text.rstrip("\n") + "\n\n" + marker + fragment)
+        logger.info("Applied %s board IO to %s", platform, dts_path)
+    return True
+
+
+# ---------------------------------------------------------------------------
 # VCU118 Ethernet fixups
 # ---------------------------------------------------------------------------
 
