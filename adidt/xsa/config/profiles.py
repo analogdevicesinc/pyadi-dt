@@ -318,6 +318,11 @@ _FMCDAQ2_BOARD_STR_KEYS = {
 }
 
 
+# Keys a profile may set to null: the property is then left out of the devicetree and the
+# driver's own default applies (instead of the builder's)
+_NULLABLE_KEYS = {"pll1_charge_pump_ua", "pfd1_max_freq_hz"}
+
+
 def _is_valid_int(value: Any) -> bool:
     """Return True if *value* is a plain integer (not a bool)."""
     return isinstance(value, int) and not isinstance(value, bool)
@@ -332,6 +337,8 @@ def _validate_typed_keys(
     """Raise ProfileError if any key in *values* has the wrong type for its category."""
     for key in int_keys.intersection(values):
         value = values[key]
+        if value is None and key in _NULLABLE_KEYS:
+            continue
         if not _is_valid_int(value):
             raise ProfileError(
                 f"invalid profile defaults.{board_name}.{key}: expected integer"

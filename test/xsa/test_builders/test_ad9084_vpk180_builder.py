@@ -114,6 +114,22 @@ def test_lane_rate_follows_cfg(topo_ad9084_vpk180, vpk180_cfg):
     assert "clock-frequency = <156250000>;" in extra  # derived: / 66
 
 
+def test_hmc7044_pll1_uses_driver_defaults(topo_ad9084_vpk180, vpk180_cfg):
+    # As the reference devicetree: no PFD1 limit or PLL1 charge pump current. With the 1 MHz
+    # limit (the AD9081 value) PLL1 runs at a 625 kHz PFD and stays in "Acquisition"
+    _, rendered = _render(topo_ad9084_vpk180, vpk180_cfg)
+    text = _all(rendered)
+    assert "adi,pll1-loop-bandwidth-hz" in text
+    assert "adi,pfd1-maximum-limit-frequency-hz" not in text
+    assert "adi,pll1-charge-pump-current-ua" not in text
+
+
+def test_hmc7044_pll1_builder_defaults_without_profile_keys(topo_ad9084_vpk180, vpk180_cfg):
+    del vpk180_cfg["ad9084_board"]["pfd1_max_freq_hz"]
+    _, rendered = _render(topo_ad9084_vpk180, vpk180_cfg)
+    assert "adi,pfd1-maximum-limit-frequency-hz = <1000000>;" in _all(rendered)
+
+
 def test_missing_lane_rate_is_an_error(topo_ad9084_vpk180, vpk180_cfg):
     del vpk180_cfg["ad9084_board"]["tx_lane_rate_khz"]
     with pytest.raises(ValueError, match="tx_lane_rate_khz"):

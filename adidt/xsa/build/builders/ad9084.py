@@ -406,8 +406,9 @@ class AD9084Builder:
             pll1_loop_bandwidth_hz=int(board_cfg.get("pll1_loop_bandwidth_hz", 200)),
             pll1_ref_prio_ctrl=board_cfg.get("pll1_ref_prio_ctrl", "0xE1"),
             pll1_ref_autorevert=board_cfg.get("pll1_ref_autorevert", True),
-            pll1_charge_pump_ua=int(board_cfg.get("pll1_charge_pump_ua", 720)),
-            pfd1_max_freq_hz=int(board_cfg.get("pfd1_max_freq_hz", 1_000_000)),
+            # null in the profile: property left out, the driver's default applies
+            pll1_charge_pump_ua=_opt_int(board_cfg, "pll1_charge_pump_ua", 720),
+            pfd1_max_freq_hz=_opt_int(board_cfg, "pfd1_max_freq_hz", 1_000_000),
             sysref_timer_divider=int(board_cfg.get("sysref_timer_divider", 1024)),
             pulse_generator_mode=int(board_cfg.get("pulse_generator_mode", 0)),
             clkin0_buffer_mode=board_cfg.get("clkin0_buffer_mode", "0x07"),
@@ -662,6 +663,13 @@ class AD9084Builder:
 
     def skip_ip_types(self) -> set[str]:
         return {"axi_ad9084"}
+
+
+def _opt_int(cfg: dict[str, Any], key: str, default: int) -> int | None:
+    """``cfg[key]`` as an int, *default* when missing, None when explicitly null."""
+    if key in cfg and cfg[key] is None:
+        return None
+    return int(cfg.get(key, default))
 
 
 def _format_nested_block(block: str, prefix: str = "\t\t\t") -> str:
