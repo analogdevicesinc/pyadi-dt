@@ -139,7 +139,7 @@ def board(strategy, request):
             kernel_overridden = True
         if getattr(strategy, "sd_autoboot", False):
             # Capture a short kernel banner emitted during JTAG bootstrap.
-            strategy.target.activate(strategy.shell.console)
+            _activate_console(strategy)
         yield strategy
     finally:
         _teardown_power_off(strategy)
@@ -150,6 +150,83 @@ def board(strategy, request):
                 resource.host = host
             else:
                 del resource.host
+
+
+# How long to wait for a board-powered console adapter to come up.
+CONSOLE_POWER_UP_TIMEOUT_S = 90.0
+CONSOLE_RETRY_INTERVAL_S = 5.0
+
+
+def _console_errors() -> tuple[type[BaseException], ...]:
+    """Exceptions that mean the console port is not there yet."""
+    errors: tuple[type[BaseException], ...] = (OSError,)
+    try:
+        import serial
+
+        errors += (serial.SerialException,)
+    except ImportError:
+        pass
+    return errors
+
+
+def _activate_console(
+    strategy,
+    timeout: float = CONSOLE_POWER_UP_TIMEOUT_S,
+    interval: float = CONSOLE_RETRY_INTERVAL_S,
+    sleep=None,
+    clock=None,
+) -> None:
+    """Open *strategy*'s console while the board is powered off.
+
+    Some consoles are USB-UART adapters on the carrier that only enumerate
+    once the board has been powered (the ADRV1CRR-FMC CP2103 on lablp).
+    After the exporter host reboots with the board off, the port does not
+    exist and opening it fails at once with a broken pipe, before the
+    strategy ever switches the board on.  In that case power the board on
+    until the console opens, then switch it off again; the adapter stays
+    enumerated, and the boot that follows cold-cycles the board anyway.
+    """
+    import logging
+    import time
+
+    sleep = sleep or time.sleep
+    clock = clock or time.monotonic
+    errors = _console_errors()
+    console = strategy.shell.console
+    try:
+        strategy.target.activate(console)
+        return
+    except errors as exc:
+        first_error = exc
+    power = getattr(strategy, "power", None)
+    if power is None:
+        raise first_error
+    logger = logging.getLogger(__name__)
+    logger.warning(
+        "Console did not open with the board off (%s); powering the board "
+        "on so a board-powered console adapter can enumerate.",
+        first_error,
+    )
+    strategy.target.activate(power)
+    power.on()
+    try:
+        deadline = clock() + timeout
+        while True:
+            sleep(interval)
+            try:
+                strategy.target.activate(console)
+                break
+            except errors as exc:
+                if clock() >= deadline:
+                    raise RuntimeError(
+                        f"Console did not open within {timeout:.0f} s of "
+                        f"powering the board on ({exc}). Check that the "
+                        "board's outlet switches and that its console "
+                        "adapter is connected to the exporter."
+                    ) from exc
+        logger.info("Console opened after powering the board on.")
+    finally:
+        power.off()
 
 
 def _teardown_power_off(strategy) -> None:
