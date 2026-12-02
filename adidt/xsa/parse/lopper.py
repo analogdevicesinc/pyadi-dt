@@ -16,7 +16,7 @@ from __future__ import annotations
 import importlib.util
 import os
 import shutil
-import subprocess
+import subprocess  # nosec B404
 from pathlib import Path
 
 from ..exceptions import LopperError, LopperNotFoundError
@@ -102,7 +102,7 @@ class LopperRunner:
                "-i", str(lop_path), str(system_top), str(out),
                "--", "gen_domain_dts", domain, "linux_dt"]
         try:
-            result = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
+            result = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,  # nosec B603
                                     cwd=str(Path(system_top).parent))
         except subprocess.TimeoutExpired:
             raise LopperError(f"lopper timed out after {timeout}s") from None
