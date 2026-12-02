@@ -52,6 +52,11 @@ All notable changes to pyadi-dt are documented here. The project follows
   the XSA's board file to tell ZedBoard and ZC702 apart.
 
 ### Changed
+- Hardware CI drives CIM through [pyadi-cim](https://tfcollins.github.io/pyadi-cim/)
+  instead of a downloaded `cim` binary. The runner venv installs a pinned,
+  SHA-256-checked pyadi-cim wheel (1.2.8.dev6, bundling cim 1.2.7 `f9b3dacd`,
+  previously cim 1.2.4), and kernel preparation calls `adicim.init`,
+  `Workspace.makefile` and `Workspace.make`.
 - `adidtc kuiper-boards` lists the Versal boot directories as supported.
   A design checked against an XSA built from the HDL sources now marks the
   Kuiper directory of its reference device tree `full`; the other JESD-mode
