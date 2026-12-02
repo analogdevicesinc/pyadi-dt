@@ -51,28 +51,44 @@ fi
 "$VENV/bin/sdtgen" -help >/dev/null
 "$VENV/bin/python" -c "import adi_lg_plugins, adijif, iio, lopper; assert hasattr(adijif, 'ad9371')"
 
-# CIM drives the pinned public DataX adi-linux target. Keep the verified binary
-# in the hardware venv so it survives the pre-acquisition PATH sanitization.
-cim_version=1.2.4
+# CIM drives the pinned public DataX adi-linux target through pyadi-cim
+# (import name ``adicim``), whose wheel bundles the matching ``cim`` executable
+# in the venv's bin/, where it survives the pre-acquisition PATH sanitization.
+# pyadi-cim is not on PyPI, so the exact wheel is pinned by file and SHA-256.
+pyadi_cim_version=1.2.8.dev6
+pyadi_cim_release=https://github.com/tfcollins/pyadi-cim/releases/download/development
+cim_commit=f9b3dacd
 case "$(uname -m)" in
     x86_64)
-        cim_target=x86_64-unknown-linux-gnu
-        cim_sha256=52b0d5954ac68acc5e0b15bc419f7515037436443d7172a657c92942d0bd4f26
+        pyadi_cim_wheel=pyadi_cim-$pyadi_cim_version-cp310-abi3-manylinux_2_28_x86_64.whl
+        pyadi_cim_sha256=3c2e8530005815c30421a2c2d39ab0f289fbc0c5a8c28a99c3bee9796c94dbb7
         ;;
     aarch64)
-        cim_target=aarch64-unknown-linux-gnu
-        cim_sha256=4cc4f2c15405009e8f97998895e80425c040806cb66c319de1b5a89246867b4b
+        pyadi_cim_wheel=pyadi_cim-$pyadi_cim_version-cp310-abi3-manylinux_2_28_aarch64.whl
+        pyadi_cim_sha256=1dfa29a3f2e8c23e44dc57215538354248bc1dab38331453eec03aebc2c43590
         ;;
     *) echo "Unsupported CIM runner architecture: $(uname -m)" >&2; exit 1 ;;
 esac
-if [[ ! -x "$VENV/bin/cim" ]] || [[ "$("$VENV/bin/cim" --version | sed -n '1p')" != "cim: v$cim_version" ]]; then
+installed=$("$VENV/bin/python" -c \
+    "import importlib.metadata as m; print(m.version('pyadi-cim'))" 2>/dev/null || true)
+if [[ "$installed" != "$pyadi_cim_version" ]]; then
+    # Drop the standalone binary earlier versions of this script installed;
+    # the wheel provides bin/cim and must not collide with a stale copy.
+    rm -f "$VENV/bin/cim"
     cim_temp=$(mktemp -d)
     trap 'rm -rf "$cim_temp"' EXIT
-    cim_archive="cim-suite-v$cim_version-$cim_target"
-    curl -fLsS --retry 3 "https://github.com/analogdevicesinc/cim/releases/download/v$cim_version/$cim_archive.tar.gz" \
-        -o "$cim_temp/cim.tar.gz"
-    printf '%s  %s\n' "$cim_sha256" "$cim_temp/cim.tar.gz" | sha256sum -c -
-    tar -xzf "$cim_temp/cim.tar.gz" -C "$cim_temp" "$cim_archive/cim"
-    install -m 755 "$cim_temp/$cim_archive/cim" "$VENV/bin/cim"
+    curl -fLsS --retry 3 "$pyadi_cim_release/$pyadi_cim_wheel" -o "$cim_temp/$pyadi_cim_wheel"
+    printf '%s  %s\n' "$pyadi_cim_sha256" "$cim_temp/$pyadi_cim_wheel" | sha256sum -c -
+    uv pip install --quiet --python "$VENV/bin/python" --no-deps --reinstall \
+        "$cim_temp/$pyadi_cim_wheel"
 fi
 "$VENV/bin/cim" --version
+"$VENV/bin/python" - "$VENV/bin/cim" "$cim_commit" <<'CIM'
+import os, sys
+import adicim
+
+expected_bin, expected_commit = sys.argv[1:]
+version = adicim.cim_version()
+assert os.path.samefile(adicim.find_cim_bin(), expected_bin), adicim.find_cim_bin()
+assert version.commit == expected_commit, version
+CIM

@@ -57,8 +57,11 @@ if [[ -z "${ADIDT_CIM_WORKSPACE_ROOT:-}" && -d /mnt/onetb/scratch && -w /mnt/one
 fi
 exports=$(mktemp)
 trap 'rm -f "$exports"' EXIT
+# pyadi-cim runs its bundled cim unless ADIDT_CIM_EXECUTABLE names another.
+cim_override=()
+if [[ -n "${ADIDT_CIM_EXECUTABLE:-}" ]]; then cim_override=(--cim "$ADIDT_CIM_EXECUTABLE"); fi
 "$VENV_DIR/bin/python" .github/scripts/prepare_cim_kernel.py \
-    --release "$ADIDT_CIM_RELEASE" --platform "$platform" --cim "${ADIDT_CIM_EXECUTABLE:-cim}" \
+    --release "$ADIDT_CIM_RELEASE" --platform "$platform" "${cim_override[@]}" \
     --source "${CIM_MANIFEST_SOURCE:-https://github.com/tfcollins/datax-manifests.git}" \
     --version "${CIM_MANIFEST_COMMIT:-6efed11c826f35f5e3a5da3c10ebd54c309f25fa}" \
     --workspace "${workspace_root}/adidt-cim-${ADIDT_CIM_RELEASE}-${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}-$BOARD-$CARRIER" \

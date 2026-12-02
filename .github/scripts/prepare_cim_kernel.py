@@ -60,41 +60,47 @@ def prepare(args):
     if release != "2023_R2":
         output /= spec["builder_release"]
     output /= platform
-    commands = [
-        (
-            [
-                args.cim,
-                "init",
-                "--target",
-                target,
-                "--source",
-                args.source,
-                "--version",
-                args.version,
-                "--workspace",
-                str(workspace),
-                "--yes",
-            ],
-            None,
-        ),
-        ([args.cim, "makefile"], workspace),
-        (
-            [
-                "make",
-                "sdk-build",
-                f"KERNEL_RELEASE={spec['builder_release']}",
-                f"KERNEL_PLATFORM={platform}",
-                f"KERNEL_OUTPUT={output}",
-                f"KERNEL_JOBS={args.jobs}",
-            ],
+    # Imported only when building: pyadi-cim is a hardware-runner dependency
+    # (installed by install-adidt-venv.sh), not a pyadi-dt package requirement.
+    import adicim
+
+    # stdout is this script's shell-export channel; every tool writes to stderr.
+    def log(*argv):
+        print("+ " + shlex.join(map(str, argv)), file=sys.stderr)
+
+    variables = {
+        "KERNEL_RELEASE": spec["builder_release"],
+        "KERNEL_PLATFORM": platform,
+        "KERNEL_OUTPUT": output,
+        "KERNEL_JOBS": args.jobs,
+    }
+    try:
+        log(
+            "cim",
+            "init",
+            "--target",
+            target,
+            "--source",
+            args.source,
+            "--version",
+            args.version,
+            "--workspace",
             workspace,
-        ),
-    ]
-    for command, cwd in commands:
-        print("+ " + shlex.join(command), file=sys.stderr)
-        subprocess.run(
-            command, cwd=cwd, check=True, stdout=sys.stderr, stdin=subprocess.DEVNULL
         )
+        ws = adicim.init(
+            target,
+            source=args.source,
+            version=args.version,
+            workspace=workspace,
+            cim=args.cim,
+            stdout=sys.stderr,
+        )
+        log("cim", "makefile")
+        ws.makefile(stdout=sys.stderr)
+        log("make", "sdk-build", *(f"{k}={v}" for k, v in variables.items()))
+        ws.make("sdk-build", variables=variables, stdout=sys.stderr)
+    except adicim.CimError as exc:
+        raise RuntimeError(f"CIM failed: {exc}") from exc
     subprocess.run(
         [
             sys.executable,
@@ -123,8 +129,8 @@ def main():
     parser.add_argument("--platform", required=True, choices=("zynq", "zynqmp"))
     parser.add_argument(
         "--cim",
-        default="cim",
-        help="Installed CIM executable (not installed by this script)",
+        default=None,
+        help="CIM executable; default is the one bundled with pyadi-cim",
     )
     parser.add_argument(
         "--source", help="Explicit CIM manifest Git URL or local repository"
