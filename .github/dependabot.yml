@@ -8,6 +8,12 @@ updates:
     open-pull-requests-limit: 10
     labels:
       - "dependencies"
+    ignore:
+      # Lab runners use the libiio 0.x ABI that ships with Kuiper, so
+      # requirements/requirements_hw.txt pins pylibiio<1 on purpose
+      # (test/test_hardware_ci_contract.py checks it).
+      - dependency-name: "pylibiio"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
