@@ -105,3 +105,26 @@ def test_preparation_loads_only_the_selected_board_configuration(tmp_path):
         check=True,
     )
     assert result.stdout == "/private/ad9371.tar.gz"
+
+
+def test_one_hardware_run_per_pr_event():
+    """Each PR event starts at most one hardware run.
+
+    A PR created with ``hw-test`` fires both ``opened`` and ``labeled``; two
+    runs then queue on the same places and one is cancelled. Adding another
+    label to an hw-test PR must not start a run either.
+    """
+    import yaml
+
+    workflow = yaml.safe_load(
+        (ROOT / ".github/workflows/hardware-test.yml").read_text()
+    )
+    triggers = workflow[True]  # YAML 1.1 reads the `on` key as True
+    assert set(triggers["pull_request"]["types"]) == {
+        "labeled",
+        "synchronize",
+        "reopened",
+    }
+    condition = " ".join(workflow["jobs"]["hardware"]["if"].split())
+    assert "github.event.label.name == 'hw-test'" in condition
+    assert "github.event.action != 'labeled'" in condition
