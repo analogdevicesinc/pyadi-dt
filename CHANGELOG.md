@@ -6,6 +6,11 @@ All notable changes to pyadi-dt are documented here. The project follows
 ## [Unreleased]
 
 ### Added
+- AD9084 + VPK180 hardware test (`test/hw/test_ad9084_vpk180_hw.py`), now in
+  the CI hardware matrix. The rig has no SD mux, so it boots its own ADI 2026.1
+  tree. The tree generated from the HDL 2026.1.0 XSA must match that tree's ADI
+  nodes (compatible, address and `adi,*` properties), and the system must
+  reach JESD DATA, HMC7044 PLL1/PLL2 lock and an RX capture.
 - Profiles for 14 more HDL 2026.1 designs, seeded from XSAs built from the
   HDL sources: AD9081, AD9082 and AD9084 on VCK190 and VPK180, AD9209 on
   VCK190, AD9081, AD9082, dual AD9208 and ADRV9026 on VCU118, and ADRV9371,
