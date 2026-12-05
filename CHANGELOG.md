@@ -83,6 +83,11 @@ All notable changes to pyadi-dt are documented here. The project follows
   A core with several interrupt outputs is left unresolved.
 
 ### Fixed
+- Hardware CI pins labgrid-plugins `3edd2f0` (#201). The previous pin predated
+  #200, so `BootVPK180` ignored `power_cycle: false` and its boot retries could
+  power-cycle the VPK180.
+- Hardware tests fail on kernel 6.x's probe-failure wording (`probe with driver X
+  failed with error`), which the dmesg check missed.
 - The `xsa` extra requires lopper 1.7.0 or newer. lopper 1.6 keeps
   `ruamel.yaml` behind an extra, so its `gen_domain_dts` assist failed to load
   and the Versal Linux tree was not written. A `LopperError` now quotes
