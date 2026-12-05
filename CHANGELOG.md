@@ -87,6 +87,10 @@ All notable changes to pyadi-dt are documented here. The project follows
   SNMP directly. The older pin's helper imported `adi_lg_plugins` under the
   exporter's system Python, so a board powered from a CyberPower PDU (the
   VCU118) failed at power-off with `No module named 'adi_lg_plugins'`.
+- The `xsa` extra requires lopper 1.7.0 or newer. lopper 1.6 keeps
+  `ruamel.yaml` behind an extra, so its `gen_domain_dts` assist failed to load
+  and the Versal Linux tree was not written. A `LopperError` now quotes
+  lopper's `[ERROR]` lines instead of saying only "no output".
 
 - Versal device trees now boot. The base tree named the wrong interrupt
   controller, left the system memory node unmarked, and enabled nodes that

@@ -109,6 +109,10 @@ class LopperRunner:
         log = f"{result.stdout}\n{result.stderr}"
         # lopper exits 0 even when an assist fails; its warnings are the only signal
         failed = [line for line in log.splitlines() if "assist" in line and "failed" in line]
+        # "[ERROR]: could not load assist: ...: No module named 'ruamel'" is the
+        # cause of an exit with no output; name it rather than "no output".
+        failed += [line.strip() for line in log.splitlines()
+                   if line.lstrip().startswith("[ERROR]") and line.strip() not in failed]
         if result.returncode != 0 or failed or not out.exists():
             raise LopperError(
                 f"lopper failed (exit {result.returncode}) for domain {domain}: "
