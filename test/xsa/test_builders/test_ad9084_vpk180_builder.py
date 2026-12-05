@@ -252,3 +252,22 @@ def test_lopper_command(tmp_path, monkeypatch):
     monkeypatch.setattr("adidt.xsa.parse.lopper.subprocess.run", failing_run)
     with pytest.raises(LopperError, match="assist"):
         LopperRunner(lops_dir=lops).run(tmp_path / "system-top.dts", tmp_path / "out", "vpk180")
+
+
+def test_lopper_error_names_the_load_failure(tmp_path, monkeypatch):
+    """lopper 1.6 without its yaml extra exits 1 with no output; the error says why."""
+    lops = tmp_path / "lops"
+    lops.mkdir()
+    (lops / "lop-a72-imux.dts").write_text("/dts-v1/;\n")
+    stderr = (
+        "cant load yaml, disabling support: No module named 'ruamel'\n"
+        "[ERROR]: could not load assist: /lopper/assists/gen_domain_dts.py: "
+        "No module named 'ruamel'\n"
+    )
+    monkeypatch.setattr("adidt.xsa.parse.lopper.shutil.which", lambda b: "/usr/bin/lopper")
+    monkeypatch.setattr(
+        "adidt.xsa.parse.lopper.subprocess.run",
+        lambda cmd, **kw: subprocess.CompletedProcess(cmd, 1, stdout="", stderr=stderr),
+    )
+    with pytest.raises(LopperError, match="No module named 'ruamel'"):
+        LopperRunner(lops_dir=lops).run(tmp_path / "system-top.dts", tmp_path / "out", "vpk180")

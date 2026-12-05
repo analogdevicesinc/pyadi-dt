@@ -83,6 +83,10 @@ All notable changes to pyadi-dt are documented here. The project follows
   A core with several interrupt outputs is left unresolved.
 
 ### Fixed
+- The `xsa` extra requires lopper 1.7.0 or newer. lopper 1.6 keeps
+  `ruamel.yaml` behind an extra, so its `gen_domain_dts` assist failed to load
+  and the Versal Linux tree was not written. A `LopperError` now quotes
+  lopper's `[ERROR]` lines instead of saying only "no output".
 
 - Versal device trees now boot. The base tree named the wrong interrupt
   controller, left the system memory node unmarked, and enabled nodes that
