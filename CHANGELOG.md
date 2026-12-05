@@ -87,6 +87,11 @@ All notable changes to pyadi-dt are documented here. The project follows
   SNMP directly. The older pin's helper imported `adi_lg_plugins` under the
   exporter's system Python, so a board powered from a CyberPower PDU (the
   VCU118) failed at power-off with `No module named 'adi_lg_plugins'`.
+- That pin also carries labgrid-plugins #200, so `BootVPK180` honours
+  `power_cycle: false`. The pin before it ignored the setting and its boot
+  retries could power-cycle the VPK180.
+- Hardware tests fail on kernel 6.x's probe-failure wording (`probe with driver X
+  failed with error`), which the dmesg check missed.
 - The `xsa` extra requires lopper 1.7.0 or newer. lopper 1.6 keeps
   `ruamel.yaml` behind an extra, so its `gen_domain_dts` assist failed to load
   and the Versal Linux tree was not written. A `LopperError` now quotes
