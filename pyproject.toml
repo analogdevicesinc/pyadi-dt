@@ -36,7 +36,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-xsa = ["lopper", "requests"]
+# lopper 1.7 makes ruamel.yaml/anytree (needed by the gen_domain_dts assist)
+# hard dependencies; 1.6 kept them behind an extra and failed without them.
+xsa = ["lopper>=1.7.0", "requests"]
 test = [
     "pytest",
     "pytest-asyncio",
