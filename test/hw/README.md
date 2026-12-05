@@ -339,7 +339,7 @@ coordinator place tags; they can disagree.
 | Converter Family | Platforms | HW Validation Status | Existing Hardware Tests / Future Work |
 |---|---|---|---|
 | AD9081 / AD9082 / AD9083 (MxFE) | ZCU102, ZC706, VPK180 | ZCU102 Validated | `test_ad9081_zcu102_system_hw.py`, `test_ad9081_zcu102_xsa_hw.py`, `test_ad9081_zcu102_petalinux_hw.py`, `test_cli_live_ad9081_zcu102_hw.py`, `test_cli_dts_gen_ad9081_zcu102_hw.py`, `test_cli_mcp_ad9081_zcu102_hw.py`. Future: ZC706, VPK180 |
-| AD9084 | VCU118, VPK180 | Pending | Future work: Add VCU118 and VPK180 labgrid test profiles |
+| AD9084 | VCU118, VPK180 | VPK180 in CI: boots the card's ADI 2026.1 tree (no SD mux, so a generated DTB is not booted); the generated tree must match its ADI nodes and the system must reach JESD DATA, HMC7044 lock and RX capture | `test_ad9084_vpk180_hw.py`. Future: boot the generated DTB without overwriting the card's tree; VCU118 |
 | ADRV9009 / ADRV9025 / ADRV9008 | ZCU102, ZC706, Arria10 | ZCU102, ZC706 Validated | `test_adrv9009_zcu102_hw.py`, `test_adrv9009_zc706_hw.py`, `test_adrv9009_zc706_petalinux_hw.py`, `test_cli_live_adrv9009_zc706_hw.py`, `test_cli_dts_gen_adrv9009_zc706_hw.py`. Future: Arria10; see the separate ZU11EG row |
 | AD9371 / ADRV937x | ZC706, ZCU102 | ZC706 Validated | `test_adrv9371_zc706_hw.py`, `test_adrv9371_zc706_petalinux_hw.py`. Future: ZCU102 |
 | ADRV9009-ZU11EG (SOM) | ADRV2CRR-FMC carrier | Generated DTB boots; dual PHY, JESD DATA and RX DMA validated (2026-09-05) | `test_adrv9009zu11eg_adrv2crr-fmc_hw.py` |
