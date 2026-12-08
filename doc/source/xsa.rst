@@ -1150,3 +1150,8 @@ Exceptions
      - The ``sdtgen`` / ``lopper`` binary cannot be found on ``PATH``
    * - ``SdtgenError``
      - ``sdtgen`` exits with a non-zero return code
+
+.. toctree::
+   :hidden:
+
+   hdl_2026_r1_support

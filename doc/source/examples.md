@@ -9,5 +9,6 @@ This section provides examples of how to use the `pyadi-dt` library for various 
 examples/xsa_tutorial.md
 examples/xsa_adijif_tutorial.md
 examples/xsa_ad9081_zcu102.md
+examples/xsa_adrv9040_zcu102.md
 examples/board_model_usage.md
 ```
