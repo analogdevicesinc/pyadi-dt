@@ -1,4 +1,4 @@
-# ADRV9040 on ZCU102
+# XSA → Device Tree: ADRV9040 on ZCU102
 
 The `ADRV9040` Python model and XSA builder support the ADI `adrv904x/zcu102`
 standard RX/TX design and its ORX/NLS variant. Both `adrv9040` and upstream
@@ -14,7 +14,7 @@ Board wiring and Linux properties follow ADI Linux `main` at
 ## Generate from an XSA
 
 Install `pyadi-dt[xsa]` and configure SDTGen as described in the
-[XSA pipeline guide](xsa.rst). Use a handoff exported from the matching ADI HDL
+[XSA pipeline guide](../xsa.rst). Use a handoff exported from the matching ADI HDL
 `projects/adrv904x/zcu102` design. The standard layout has `ORX_ENABLE=0`;
 the NLS layout has `ORX_ENABLE=1` and includes RX observation JESD, transport,
 DMA, transceiver and clock-generator blocks. Use ACE settings, firmware and
