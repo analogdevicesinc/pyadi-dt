@@ -1,3 +1,3 @@
 # Public hardware-test plugin, kept out of published wheel metadata.
 # Includes serial-aware JTAG resources and exporter-owned recovery paths.
-labgrid-plugins[kuiper] @ git+https://github.com/tfcollins/labgrid-plugins.git@7ddcb064d449ce891464b1123b898ee771a9983c
+labgrid-plugins[kuiper] @ git+https://github.com/tfcollins/labgrid-plugins.git@3edd2f0c3a72de26661a0136ebecbef61f71a9fe

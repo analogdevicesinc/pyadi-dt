@@ -6,6 +6,11 @@ All notable changes to pyadi-dt are documented here. The project follows
 ## [Unreleased]
 
 ### Added
+- AD9084 + VPK180 hardware test (`test/hw/test_ad9084_vpk180_hw.py`), now in
+  the CI hardware matrix. The rig has no SD mux, so it boots its own ADI 2026.1
+  tree. The tree generated from the HDL 2026.1.0 XSA must match that tree's ADI
+  nodes (compatible, address and `adi,*` properties), and the system must
+  reach JESD DATA, HMC7044 PLL1/PLL2 lock and an RX capture.
 - Profiles for 14 more HDL 2026.1 designs, seeded from XSAs built from the
   HDL sources: AD9081, AD9082 and AD9084 on VCK190 and VPK180, AD9209 on
   VCK190, AD9081, AD9082, dual AD9208 and ADRV9026 on VCU118, and ADRV9371,
@@ -78,6 +83,15 @@ All notable changes to pyadi-dt are documented here. The project follows
   A core with several interrupt outputs is left unresolved.
 
 ### Fixed
+- Hardware CI pins labgrid-plugins `3edd2f0` (#201). The previous pin predated
+  #200, so `BootVPK180` ignored `power_cycle: false` and its boot retries could
+  power-cycle the VPK180.
+- Hardware tests fail on kernel 6.x's probe-failure wording (`probe with driver X
+  failed with error`), which the dmesg check missed.
+- The `xsa` extra requires lopper 1.7.0 or newer. lopper 1.6 keeps
+  `ruamel.yaml` behind an extra, so its `gen_domain_dts` assist failed to load
+  and the Versal Linux tree was not written. A `LopperError` now quotes
+  lopper's `[ERROR]` lines instead of saying only "no output".
 
 - Versal device trees now boot. The base tree named the wrong interrupt
   controller, left the system memory node unmarked, and enabled nodes that
