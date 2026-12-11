@@ -139,18 +139,18 @@ adidtc -c remote_sysfs -i 192.168.2.1 prop -cp adi,ad9361 clock-output-names
 
 For the XSA pipeline, every Xilinx design in the HDL 2026.1 release is listed
 with its support state in the
-[HDL 2026.1 design support](https://analogdevicesinc.github.io/pyadi-dt/hdl_2026_r1_support.html)
+[HDL 2026.1 design support](https://analogdevicesinc.github.io/pyadi-dt/hdl_2026_r1_support/)
 page, which is generated from `adidt/xsa/config/hdl_2026_r1_designs.json`.
 
 ## Documentation
 
-- [Quick Start](https://analogdevicesinc.github.io/pyadi-dt/quickstart.html)
-- [Device-centric API](https://analogdevicesinc.github.io/pyadi-dt/api/devices.html)
-- [XSA Pipeline Guide](https://analogdevicesinc.github.io/pyadi-dt/xsa.html)
-- [BoardModel API Reference](https://analogdevicesinc.github.io/pyadi-dt/api/model.html)
-- [Authoring Devices](https://analogdevicesinc.github.io/pyadi-dt/developer/authoring_devices.html)
-- [Visualization & Diagnostics](https://analogdevicesinc.github.io/pyadi-dt/visualization.html)
-- [Developer Guide](https://analogdevicesinc.github.io/pyadi-dt/xsa_developer.html)
+- [Quick Start](https://analogdevicesinc.github.io/pyadi-dt/quickstart/)
+- [Device-centric API](https://analogdevicesinc.github.io/pyadi-dt/api/devices/)
+- [XSA Pipeline Guide](https://analogdevicesinc.github.io/pyadi-dt/xsa/)
+- [BoardModel API Reference](https://analogdevicesinc.github.io/pyadi-dt/api/model/)
+- [Authoring Devices](https://analogdevicesinc.github.io/pyadi-dt/developer/authoring_devices/)
+- [Visualization & Diagnostics](https://analogdevicesinc.github.io/pyadi-dt/visualization/)
+- [Developer Guide](https://analogdevicesinc.github.io/pyadi-dt/xsa_developer/)
 
 ## AI agent skill
 
