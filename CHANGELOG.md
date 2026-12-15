@@ -6,6 +6,16 @@ All notable changes to pyadi-dt are documented here. The project follows
 ## [Unreleased]
 
 ### Added
+- AD9084 + VPK180 hardware test (`test/hw/test_ad9084_vpk180_hw.py`), now in
+  the CI hardware matrix. The rig has no SD mux, so it boots its own ADI 2026.1
+  tree. The tree generated from the HDL 2026.1.0 XSA must match that tree's ADI
+  nodes (compatible, address and `adi,*` properties), and the system must
+  reach JESD DATA, HMC7044 PLL1/PLL2 lock and an RX capture.
+  The test then boots the generated tree without writing the card: the
+  Versal is reset through the system controller and `BootVPK180` (labgrid-
+  plugins `restart(devicetree=..., bootargs=...)`) loads it over the console
+  in U-Boot. A marker property must reach `/sys/firmware/fdt`, and the
+  checks run again.
 - Profiles for 14 more HDL 2026.1 designs, seeded from XSAs built from the
   HDL sources: AD9081, AD9082 and AD9084 on VCK190 and VPK180, AD9209 on
   VCK190, AD9081, AD9082, dual AD9208 and ADRV9026 on VCU118, and ADRV9371,
@@ -78,6 +88,24 @@ All notable changes to pyadi-dt are documented here. The project follows
   A core with several interrupt outputs is left unresolved.
 
 ### Fixed
+- Hardware CI pins labgrid-plugins `93e3ff8`, which adds
+  `BootVPK180.restart(devicetree=..., bootargs=...)` (#222).
+- AD9084 + VPK180: the TPL cores are named `axi-ad9084-rx-hpc` /
+  `axi-ad9084-tx-hpc`, as in the 2026.1 kernel tree. The IIO drivers name
+  the device after the node, so pyadi-iio could not find
+  `ad_ip_jesd204_tpl_adc`. Board fixups now also apply on the lopper path
+  (Versal), where they used to edit an sdtgen `pl.dtsi` lopper had already
+  read. The hardware test's tree comparison checks node names where the
+  IIO device takes its name from the node.
+- Hardware CI pins labgrid-plugins `3edd2f0` (#201). The previous pin predated
+  #200, so `BootVPK180` ignored `power_cycle: false` and its boot retries could
+  power-cycle the VPK180.
+- Hardware tests fail on kernel 6.x's probe-failure wording (`probe with driver X
+  failed with error`), which the dmesg check missed.
+- The `xsa` extra requires lopper 1.7.0 or newer. lopper 1.6 keeps
+  `ruamel.yaml` behind an extra, so its `gen_domain_dts` assist failed to load
+  and the Versal Linux tree was not written. A `LopperError` now quotes
+  lopper's `[ERROR]` lines instead of saying only "no output".
 
 - Versal device trees now boot. The base tree named the wrong interrupt
   controller, left the system memory node unmarked, and enabled nodes that

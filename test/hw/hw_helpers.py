@@ -446,6 +446,8 @@ def assert_no_kernel_faults(dmesg_txt: str) -> None:
 # failed overlay almost always cascades into silent probe misses.
 _DMESG_PROBE_ERROR_PATTERNS = (
     r"probe of \S+ failed with error",
+    # Kernel 6.x: "adf4382 spi2.0: probe with driver adf4382 failed with error -22"
+    r"probe with driver \S+ failed with error",
     r"Error applying overlay",
     r"failed to apply overlay",
     r"Error resolving",

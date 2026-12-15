@@ -166,7 +166,9 @@ class XsaPipeline:
         # Apply board-level fixups to the sdtgen base DTS before merging.
         # These correct board-specific issues (PHY config, node naming) that
         # sdtgen cannot derive from the XSA alone.
-        apply_board_fixups(selected_profile, base_dir)
+        apply_board_fixups(
+            selected_profile, base_dir, base_dts_path if use_lopper else None
+        )
 
         base_dts = base_dts_path.read_text()
         nodes = NodeBuilder().build(topology, cfg_merged)

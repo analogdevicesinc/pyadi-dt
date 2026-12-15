@@ -1,0 +1,11 @@
+{
+  "file": "system_top_ad9084_vpk180.xsa",
+  "sha256": "81f3419e298749a9d3d2f978b3232cea1a5f7b5130eee46fb08be070280c3c50",
+  "hdl_repository": "https://github.com/analogdevicesinc/hdl",
+  "hdl_revision": "b62abeff22d613d08e1aeb7f94850ab6a6576a74",
+  "hdl_tag": "2026.1.0",
+  "project": "projects/ad9084_ebz/vpk180",
+  "tool": "Vivado 2025.1",
+  "handoff": "Pre-synthesis, no bitstream; ADI_SKIP_SYNTHESIS=1; write_hw_platform -fixed -force (scripts/build_hdl_release_xsas.sh)",
+  "validation": "XsaPipeline (profile ad9084_vpk180, linux_dt=lopper) gives a tree whose ADI nodes match the kernel reference versal-vpk180-reva-ad9084.dts (linux b486fe82) in compatible, address and adi,* properties, apart from adi,gpio-exports and the legacy axi-dmac adi,channels nodes."
+}
