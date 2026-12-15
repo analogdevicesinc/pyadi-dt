@@ -83,6 +83,13 @@ All notable changes to pyadi-dt are documented here. The project follows
   A core with several interrupt outputs is left unresolved.
 
 ### Fixed
+- AD9084 + VPK180: the TPL cores are named `axi-ad9084-rx-hpc` /
+  `axi-ad9084-tx-hpc`, as in the 2026.1 kernel tree. The IIO drivers name
+  the device after the node, so pyadi-iio could not find
+  `ad_ip_jesd204_tpl_adc`. Board fixups now also apply on the lopper path
+  (Versal), where they used to edit an sdtgen `pl.dtsi` lopper had already
+  read. The hardware test's tree comparison checks node names where the
+  IIO device takes its name from the node.
 - Hardware CI pins labgrid-plugins `3edd2f0` (#201). The previous pin predated
   #200, so `BootVPK180` ignored `power_cycle: false` and its boot retries could
   power-cycle the VPK180.
