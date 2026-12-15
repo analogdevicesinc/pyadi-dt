@@ -11,6 +11,11 @@ All notable changes to pyadi-dt are documented here. The project follows
   tree. The tree generated from the HDL 2026.1.0 XSA must match that tree's ADI
   nodes (compatible, address and `adi,*` properties), and the system must
   reach JESD DATA, HMC7044 PLL1/PLL2 lock and an RX capture.
+  The test then boots the generated tree without writing the card: the
+  Versal is reset through the system controller and `BootVPK180` (labgrid-
+  plugins `restart(devicetree=..., bootargs=...)`) loads it over the console
+  in U-Boot. A marker property must reach `/sys/firmware/fdt`, and the
+  checks run again.
 - Profiles for 14 more HDL 2026.1 designs, seeded from XSAs built from the
   HDL sources: AD9081, AD9082 and AD9084 on VCK190 and VPK180, AD9209 on
   VCK190, AD9081, AD9082, dual AD9208 and ADRV9026 on VCU118, and ADRV9371,
