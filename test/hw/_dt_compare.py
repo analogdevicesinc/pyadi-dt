@@ -5,7 +5,9 @@ so overwriting its ``system.dtb`` with an untested tree could leave it
 unbootable). The board boots its own verified tree, and the generated
 tree is held to it: every ADI device node in the booted tree must exist
 in the generated one at the same address, with the same ``adi,*``
-properties.
+properties, and with the same node name where the driver names its IIO
+device after the node (``NAMED_BY_NODE``; userspace such as pyadi-iio
+finds the device by that name).
 
 Both trees are expected as ``dtc -I dtb -O dts`` output, so values share
 one notation and labels are gone. Phandle values differ between two
@@ -23,6 +25,10 @@ from adidt.xsa.declarative.dts_source import DtsNode, DtsTree, parse_cells
 PHANDLE_PROPERTIES = frozenset(
     {"adi,axi-hsci-connected", "adi,axi-data-offload-connected"}
 )
+
+# Compatibles whose driver (cf_axi_adc / cf_axi_dds) names the IIO device
+# after the DT node, so the node name is part of the userspace interface.
+NAMED_BY_NODE = frozenset({"adi,axi-ad9081-rx-1.0", "adi,axi-ad9081-tx-1.0"})
 
 NodeKey = tuple[str, int | None]
 
@@ -108,7 +114,8 @@ def adi_differences(
     """Return how *generated_dts* falls short of *booted_dts*, one line each.
 
     *tolerated* names known, explained differences to skip, as
-    ``"<compatible>@<hex address>:<property>"`` for a property or
+    ``"<compatible>@<hex address>:<property>"`` for a property
+    (``:name`` for the node name of a ``NAMED_BY_NODE`` node), or
     ``"<compatible>@<hex address>/<child>"`` for a whole child node.
     An empty result means every ADI node of the booted tree is matched.
     """
@@ -121,6 +128,9 @@ def adi_differences(
         if key not in generated:
             out.append(f"{path}: no generated node with this compatible and address")
             continue
+        want, got = booted[key].base_name, generated[key].base_name
+        if key[0] in NAMED_BY_NODE and want != got and f"{path}:name" not in allowed:
+            out.append(f"{path}: node name booted={want} generated={got}")
         _compare(
             booted[key],
             generated[key],

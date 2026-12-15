@@ -30,13 +30,18 @@ def register_fixup(profile: str):
     return decorator
 
 
-def apply_board_fixups(profile: str | None, base_dir: Path) -> None:
+def apply_board_fixups(
+    profile: str | None, base_dir: Path, dts: Path | None = None
+) -> None:
     """Apply all registered board fixups for the given profile.
 
     Args:
         profile: The active profile name (e.g. ``"ad9084_vcu118"``).
             When ``None``, no fixups are applied.
         base_dir: The sdtgen output directory containing ``pl.dtsi``.
+        dts: The file to fix instead of ``base_dir/pl.dtsi``. On the lopper
+            path the base tree is lopper's single Linux DTS, which no longer
+            reads ``pl.dtsi``.
     """
     if profile is None:
         return
@@ -45,7 +50,7 @@ def apply_board_fixups(profile: str | None, base_dir: Path) -> None:
     if not fixups:
         return
 
-    pl_dtsi = base_dir / "pl.dtsi"
+    pl_dtsi = Path(dts) if dts is not None else base_dir / "pl.dtsi"
     if not pl_dtsi.exists():
         logger.warning("board_fixups: %s not found, skipping fixups", pl_dtsi)
         return
@@ -263,6 +268,23 @@ def _fix_vcu118_iio_names(content: str, pl_dtsi: Path) -> str:
             "; ".join(applied),
         )
 
+    return content
+
+
+@register_fixup("ad9084_vpk180")
+def _fix_vpk180_iio_names(content: str, pl_dtsi: Path) -> str:
+    """Name the AD9084 TPL cores as the 2026.1 kernel tree does.
+
+    cf_axi_adc / cf_axi_dds name the IIO device after the DT node; sdtgen
+    names it after the IP (``ad_ip_jesd204_tpl_adc``), while the kernel's
+    ``versal-vpk180-reva-ad9084.dts`` and pyadi-iio use
+    ``axi-ad9084-rx-hpc`` / ``axi-ad9084-tx-hpc``.
+    """
+    for old, new in (
+        ("ad_ip_jesd204_tpl_adc@a4a10000", "axi-ad9084-rx-hpc@a4a10000"),
+        ("ad_ip_jesd204_tpl_dac@a4b10000", "axi-ad9084-tx-hpc@a4b10000"),
+    ):
+        content = content.replace(old, new)
     return content
 
 
