@@ -40,6 +40,7 @@ _ADRV9009_BOARD_ALLOWED_KEYS = {
     "ad9371_profile_path",
     "trx_profile_props",
     "ad9528_channel_blocks",
+    "sysid_label",
     # HMC7044 / dual-transceiver (FMComms8, ADRV9009-ZU11EG SoM) keys
     "hmc7044_vcxo_frequency",
     "hmc7044_pll2_output_frequency",
@@ -243,7 +244,7 @@ _AD9084_BOARD_INT_KEYS = {
     "subclass",
     "hsci_speed_mhz",
 }
-_ADRV9009_BOARD_STR_KEYS = {"spi_bus", "ad9371_profile_path"}
+_ADRV9009_BOARD_STR_KEYS = {"spi_bus", "ad9371_profile_path", "sysid_label"}
 _ADRV9003_BOARD_ALLOWED_KEYS = {
     "label",
     "spi_cs",

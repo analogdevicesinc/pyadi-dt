@@ -14,6 +14,7 @@
       "rx_link_id": 1,
       "rx_os_link_id": 2,
       "tx_link_id": 0,
+      "sysid_label": "axi_sysid_0",
       "tx_octets_per_frame": 2,
       "rx_os_octets_per_frame": 2,
       "trx_profile_props": [
