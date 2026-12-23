@@ -950,6 +950,15 @@ key ``sysid_label`` (``axi_sysid_0`` in the ``adrv937x_zc706`` profile) the
 core gets the compatible its Linux driver binds to, and the kernel log shows
 that string at boot.
 
+Three GPIOs of the FPGA design belong to the sample path and are board keys
+too: ``dac_fifo_bypass_gpio``, ``adc_fir_filter_gpio`` and
+``dac_fir_filter_gpio`` (114, 115 and 116 in the ``adrv937x_zc706`` profile).
+The first matters most.  The DAC FIFO sits between the DMA and the transport
+layer; with the key, the TX core gets ``adi,axi-pl-fifo-enable`` and
+``plddrbypass-gpios``, and the driver loads a cyclic buffer into the FIFO once
+or bypasses it.  Without it the links still come up and the board still
+transmits, but not the samples of the buffer.
+
 ``resolve_ad9371_jif_config`` produces the configuration for a mode:
 
 .. code-block:: python

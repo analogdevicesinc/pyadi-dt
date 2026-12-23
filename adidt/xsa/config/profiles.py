@@ -41,6 +41,9 @@ _ADRV9009_BOARD_ALLOWED_KEYS = {
     "trx_profile_props",
     "ad9528_channel_blocks",
     "sysid_label",
+    "dac_fifo_bypass_gpio",
+    "adc_fir_filter_gpio",
+    "dac_fir_filter_gpio",
     # HMC7044 / dual-transceiver (FMComms8, ADRV9009-ZU11EG SoM) keys
     "hmc7044_vcxo_frequency",
     "hmc7044_pll2_output_frequency",
@@ -187,6 +190,9 @@ _AD9081_BOARD_INT_KEYS = {
 _AD9081_BOARD_STR_KEYS = {"clock_spi", "adc_spi"}
 _ADRV9009_BOARD_INT_KEYS = {
     "misc_clk_hz",
+    "dac_fifo_bypass_gpio",
+    "adc_fir_filter_gpio",
+    "dac_fir_filter_gpio",
     "clk_cs",
     "trx_cs",
     "trx_reset_gpio",

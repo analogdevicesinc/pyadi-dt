@@ -488,6 +488,11 @@ class ADRV9009BoardConfig:
     ad9528_channel_blocks: Optional[list[Any]] = None
     # System ID core, left with a generic compatible by sdtgen (ADRV937x builder)
     sysid_label: Optional[str] = None
+    # Data-path GPIOs of the FPGA design (ADRV937x builder): the DAC FIFO's
+    # bypass and the two FIR filter enables
+    dac_fifo_bypass_gpio: Optional[int] = None
+    adc_fir_filter_gpio: Optional[int] = None
+    dac_fir_filter_gpio: Optional[int] = None
 
     def __post_init__(self) -> None:
         _validate_non_empty_str(self.spi_bus, "spi_bus")
