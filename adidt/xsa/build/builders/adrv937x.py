@@ -59,6 +59,111 @@ def _default_ad9528_channels() -> dict[int, AD9528_1Channel]:
     }
 
 
+# Which of the device's serializer (RX, observation RX) and deserializer (TX)
+# lanes a link uses, by lane count, on the ADRV9371 FMC card with the ADI
+# reference design: RX on device lanes 0-1, observation RX on 2-3 (the two
+# framers share the four serializer lanes), TX filling its four from lane 0.
+# A design that routes lanes differently overrides these through
+# ``board_cfg["{rx,obs,tx}_lanes_enabled"]``.
+_LANES_ENABLED = {
+    "rx": {1: 0x1, 2: 0x3, 4: 0xF},
+    "obs": {1: 0x4, 2: 0xC},
+    "tx": {1: 0x1, 2: 0x3, 4: 0xF},
+}
+# (M property, lane mask property, channel-enable property) per link.  The
+# observation receiver's channel enable also selects the sniffer inputs and
+# does not follow M.
+_LINK_PROPS = {
+    "rx": (
+        "adi,jesd204-rx-framer-m",
+        "adi,jesd204-rx-framer-serializer-lanes-enabled",
+        "adi,rx-settings-rx-channels-enable",
+    ),
+    "obs": (
+        "adi,jesd204-obs-framer-m",
+        "adi,jesd204-obs-framer-serializer-lanes-enabled",
+        None,
+    ),
+    "tx": (
+        "adi,jesd204-deframer-m",
+        "adi,jesd204-deframer-deserializer-lanes-enabled",
+        "adi,tx-settings-tx-channels-enable",
+    ),
+}
+
+
+def _link_cfg(jesd_cfg: dict[str, Any], link: str) -> dict[str, Any]:
+    """One link's JESD settings; the observation link is ``obs`` or ``rx_os``."""
+    if link == "obs":
+        return jesd_cfg.get("obs") or jesd_cfg.get("rx_os") or {}
+    return jesd_cfg.get(link) or {}
+
+
+def link_mode_props(
+    jesd_cfg: dict[str, Any], board_cfg: dict[str, Any]
+) -> tuple[str, ...]:
+    """Device tree statements that put the AD9371 in the links' JESD204 mode.
+
+    A profile sets rates and filters, not the mode: the driver takes the
+    converters (M) and the lanes of each link from these properties and
+    otherwise assumes the reference design's default.  Emitted for every link
+    whose M and L the configuration states.  With M=2 a link carries one
+    complex channel, so the second RX or TX channel is switched off as well.
+    """
+    props: list[str] = []
+    for link, (m_prop, lanes_prop, channels_prop) in _LINK_PROPS.items():
+        link_cfg = _link_cfg(jesd_cfg, link)
+        if "M" not in link_cfg or "L" not in link_cfg:
+            continue
+        m, lanes = int(link_cfg["M"]), int(link_cfg["L"])
+        mask = board_cfg.get(f"{link}_lanes_enabled")
+        if mask is None:
+            mask = _LANES_ENABLED[link].get(lanes)
+        if mask is None:
+            raise ValueError(
+                f"ADRV937x: no lane assignment known for a {link} link of "
+                f"{lanes} lanes; set board_cfg['{link}_lanes_enabled']"
+            )
+        mask = int(mask)
+        if bin(mask).count("1") != lanes or not 0 < mask <= 0xF:
+            raise ValueError(
+                f"ADRV937x: {link} lane mask {mask:#x} does not enable {lanes} "
+                "of the four lanes"
+            )
+        props.append(f"{m_prop} = <{m}>;")
+        props.append(f"{lanes_prop} = <{mask:#x}>;")
+        if channels_prop:
+            props.append(f"{channels_prop} = <{3 if m >= 4 else 1}>;")
+    return tuple(props)
+
+
+def check_mode_matches_hdl(topology: XsaTopology, jesd_cfg: dict[str, Any]) -> None:
+    """Refuse a mode the bitstream was not built for.
+
+    The transport-layer cores fix M and L of each link at synthesis.  Linux
+    does not stop a device tree that disagrees with them (it logs a mismatch,
+    and only for the TX link), so the disagreement is caught here.
+    """
+    for core in topology.tpl_cores:
+        name = core.name.lower()
+        if not _is_adrv937x_name(name):
+            continue
+        if core.direction == "tx":
+            link = "tx"
+        elif "rx_os" in name or "obs" in name:
+            link = "obs"
+        else:
+            link = "rx"
+        link_cfg = _link_cfg(jesd_cfg, link)
+        for key, built in (("M", core.num_channels), ("L", core.num_lanes)):
+            if key in link_cfg and int(link_cfg[key]) != built:
+                raise ValueError(
+                    f"ADRV937x: the {link} link is configured with "
+                    f"{key}={int(link_cfg[key])}, but the HDL design's "
+                    f"{core.name} was built with {key}={built}"
+                )
+
+
 def _is_adrv937x_name(value: str) -> bool:
     lower = value.lower()
     return any(key in lower for key in _ADRV937X_KEYWORDS)
@@ -144,6 +249,7 @@ class ADRV937xBuilder:
 
         Returns None if no ADRV937x instances are found in the topology.
         """
+        check_mode_matches_hdl(topology, cfg.get("jesd", {}))
         return self._build_from_names(
             _topology_instance_names(topology),
             topology.inferred_platform(),
@@ -299,10 +405,9 @@ class ADRV937xBuilder:
         )
         tx_k = int(jesd_cfg.get("tx", {}).get("K", 32))
         tx_m = int(jesd_cfg.get("tx", {}).get("M", 4))
-        rx_os_f = int(
-            jesd_cfg.get("obs", {}).get("F", board_cfg.get("rx_os_octets_per_frame", 2))
-        )
-        rx_os_k = int(jesd_cfg.get("obs", {}).get("K", 32))
+        obs_cfg = _link_cfg(jesd_cfg, "obs")
+        rx_os_f = int(obs_cfg.get("F", board_cfg.get("rx_os_octets_per_frame", 2)))
+        rx_os_k = int(obs_cfg.get("K", 32))
 
         # --- Clock chip (AD9528_1, single-chip path only) ---
         clock_chip_label = "clk0_ad9528"
@@ -418,6 +523,13 @@ class ADRV937xBuilder:
             profile_props = tuple(
                 explicit_profile_props or _DEFAULT_MYKONOS_PROFILE_PROPS
             )
+        # The links' mode, unless the caller's own properties already state it.
+        stated = {prop.split("=", 1)[0].strip() for prop in profile_props}
+        profile_props += tuple(
+            prop
+            for prop in link_mode_props(jesd_cfg, board_cfg)
+            if prop.split("=", 1)[0].strip() not in stated
+        )
         phy_context = {
             "gpio_label": gpio_label,
             "clocks_value": trx_clocks_value,

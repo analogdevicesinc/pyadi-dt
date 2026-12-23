@@ -1,7 +1,17 @@
 """Unit tests for ADRV937xBuilder."""
 
-from adidt.xsa.build.builders.adrv937x import ADRV937xBuilder
-from adidt.xsa.parse.topology import Jesd204Instance, SignalConnection
+import pytest
+
+from adidt.xsa.build.builders.adrv937x import (
+    ADRV937xBuilder,
+    check_mode_matches_hdl,
+    link_mode_props,
+)
+from adidt.xsa.parse.topology import (
+    Jesd204Instance,
+    SignalConnection,
+    TplCoreInstance,
+)
 from adidt.model.renderer import BoardModelRenderer
 
 
@@ -74,3 +84,110 @@ class TestARDV937xBuilder:
         assert phy is not None
         assert "ad9371" in phy.rendered
         assert 'compatible = "adi,ad9371"' in phy.rendered
+
+
+def _phy(topology, jesd, board=None):
+    cfg = {"jesd": jesd}
+    if board:
+        cfg["adrv9009_board"] = board
+    model = ADRV937xBuilder().build_model(topology, cfg, "clkc", 15, "gpio")
+    return model.get_component("transceiver").rendered
+
+
+class TestLinkModes:
+    """The AD9371's JESD204 mode: M, the lanes and the channels of each link."""
+
+    def test_default_mode_is_stated(self):
+        props = link_mode_props(
+            {
+                "rx": {"M": 4, "L": 2},
+                "obs": {"M": 2, "L": 2},
+                "tx": {"M": 4, "L": 4},
+            },
+            {},
+        )
+        assert props == (
+            "adi,jesd204-rx-framer-m = <4>;",
+            "adi,jesd204-rx-framer-serializer-lanes-enabled = <0x3>;",
+            "adi,rx-settings-rx-channels-enable = <3>;",
+            "adi,jesd204-obs-framer-m = <2>;",
+            "adi,jesd204-obs-framer-serializer-lanes-enabled = <0xc>;",
+            "adi,jesd204-deframer-m = <4>;",
+            "adi,jesd204-deframer-deserializer-lanes-enabled = <0xf>;",
+            "adi,tx-settings-tx-channels-enable = <3>;",
+        )
+
+    def test_one_channel_modes_use_the_first_lanes_and_one_channel(self):
+        props = link_mode_props(
+            {
+                "rx": {"M": 2, "L": 1},
+                "rx_os": {"M": 2, "L": 1},  # the typed pipeline config's name
+                "tx": {"M": 2, "L": 2},
+            },
+            {},
+        )
+        assert props == (
+            "adi,jesd204-rx-framer-m = <2>;",
+            "adi,jesd204-rx-framer-serializer-lanes-enabled = <0x1>;",
+            "adi,rx-settings-rx-channels-enable = <1>;",
+            "adi,jesd204-obs-framer-m = <2>;",
+            "adi,jesd204-obs-framer-serializer-lanes-enabled = <0x4>;",
+            "adi,jesd204-deframer-m = <2>;",
+            "adi,jesd204-deframer-deserializer-lanes-enabled = <0x3>;",
+            "adi,tx-settings-tx-channels-enable = <1>;",
+        )
+
+    def test_a_link_without_m_and_l_is_left_to_the_driver(self):
+        assert link_mode_props({"rx": {"F": 4, "K": 32}}, {}) == ()
+
+    def test_lane_masks_can_be_given_for_another_lane_routing(self):
+        props = link_mode_props({"rx": {"M": 2, "L": 1}}, {"rx_lanes_enabled": 0x2})
+        assert "adi,jesd204-rx-framer-serializer-lanes-enabled = <0x2>;" in props
+        with pytest.raises(ValueError, match="does not enable 1 of the four lanes"):
+            link_mode_props({"rx": {"M": 2, "L": 1}}, {"rx_lanes_enabled": 0x3})
+        with pytest.raises(ValueError, match="no lane assignment known"):
+            link_mode_props({"obs": {"M": 2, "L": 4}}, {})
+
+    def test_mode_reaches_the_phy_node(self, topo_adrv937x):
+        phy = _phy(
+            topo_adrv937x,
+            {"rx": {"M": 2, "L": 1}, "tx": {"M": 2, "L": 2}},
+        )
+        assert "adi,jesd204-rx-framer-m = <2>;" in phy
+        assert "adi,jesd204-rx-framer-serializer-lanes-enabled = <0x1>;" in phy
+        assert "adi,jesd204-deframer-deserializer-lanes-enabled = <0x3>;" in phy
+        assert "adi,tx-settings-tx-channels-enable = <1>;" in phy
+
+    def test_callers_own_mode_properties_win(self, topo_adrv937x):
+        phy = _phy(
+            topo_adrv937x,
+            {"rx": {"M": 4, "L": 2}, "tx": {"M": 4, "L": 4}},
+            {"trx_profile_props": ["adi,jesd204-rx-framer-m = <2>;"]},
+        )
+        assert phy.count("adi,jesd204-rx-framer-m") == 1
+        assert "adi,jesd204-rx-framer-m = <2>;" in phy
+
+    def test_mode_the_hdl_was_not_built_for_is_refused(self, topo_adrv937x):
+        topo_adrv937x.tpl_cores = [
+            TplCoreInstance("rx_ad9371_tpl_core_adc_tpl_core", "rx", 4, 2, 1, 16, 16),
+            TplCoreInstance(
+                "rx_os_ad9371_tpl_core_adc_tpl_core", "rx", 2, 2, 1, 16, 16
+            ),
+            TplCoreInstance("tx_ad9371_tpl_core_dac_tpl_core", "tx", 4, 4, 1, 16, 16),
+        ]
+        default = {
+            "rx": {"M": 4, "L": 2},
+            "obs": {"M": 2, "L": 2},
+            "tx": {"M": 4, "L": 4},
+        }
+        check_mode_matches_hdl(topo_adrv937x, default)
+        check_mode_matches_hdl(topo_adrv937x, {"rx": {"F": 4, "K": 32}})
+        for link, mode, complaint in (
+            ("rx", {"M": 2, "L": 1}, "rx link is configured with M=2"),
+            ("obs", {"M": 2, "L": 1}, "obs link is configured with L=1"),
+            ("tx", {"M": 2, "L": 2}, "tx link is configured with M=2"),
+        ):
+            with pytest.raises(ValueError, match=complaint):
+                ADRV937xBuilder().build_model(
+                    topo_adrv937x, {"jesd": {**default, link: mode}}, "clkc", 15, "gpio"
+                )
