@@ -37,7 +37,7 @@ def test_labgrid_plugins_dependency_is_immutable() -> None:
 
     assert (
         "labgrid-plugins[kuiper] @ git+https://github.com/tfcollins/"
-        "labgrid-plugins.git@7ddcb064d449ce891464b1123b898ee771a9983c" in dependency
+        "labgrid-plugins.git@fcede426033aaebbdf45a0fd04d8a4a0aa062e89" in dependency
     )
 
 
