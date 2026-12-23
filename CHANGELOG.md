@@ -78,6 +78,10 @@ All notable changes to pyadi-dt are documented here. The project follows
   A core with several interrupt outputs is left unresolved.
 
 ### Fixed
+- Hardware tests pin a labgrid-plugins commit whose CyberPower helper sends
+  SNMP directly. The older pin's helper imported `adi_lg_plugins` under the
+  exporter's system Python, so a board powered from a CyberPower PDU (the
+  VCU118) failed at power-off with `No module named 'adi_lg_plugins'`.
 
 - Versal device trees now boot. The base tree named the wrong interrupt
   controller, left the system memory node unmarked, and enabled nodes that
