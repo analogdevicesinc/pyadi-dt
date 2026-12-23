@@ -959,6 +959,14 @@ layer; with the key, the TX core gets ``adi,axi-pl-fifo-enable`` and
 or bypasses it.  Without it the links still come up and the board still
 transmits, but not the samples of the buffer.
 
+``dac_fifo_enable = false`` keeps the GPIO and leaves ``adi,axi-pl-fifo-enable``
+out: the driver sets the bypass and streams the buffer through the DMA.  The
+``hdl_2023_r2`` design needs this when its TX link is built with two lanes.
+Its FIFO word is then 64 bits wide, and on an ADRV9371 + ZC706 the FIFO
+replayed one word of a cyclic buffer for ever, whatever the buffer's length;
+with four lanes (128 bits) and with the bypass the same buffers came back
+sample for sample through the AD9371's digital loopback.
+
 ``resolve_ad9371_jif_config`` produces the configuration for a mode:
 
 .. code-block:: python
