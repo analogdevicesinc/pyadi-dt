@@ -193,8 +193,7 @@ def test_every_ad9371_profile_resolves_with_expected_rates(profile_name) -> None
         got = cfg["jesd"][link]
         for key, value in expected.items():
             assert got[key] == value, (
-                f"{profile_name} jesd.{link}.{key} = {got[key]!r}, "
-                f"expected {value!r}"
+                f"{profile_name} jesd.{link}.{key} = {got[key]!r}, expected {value!r}"
             )
 
 
@@ -222,3 +221,69 @@ def test_every_ad9371_profile_show_jif_config(profile_name) -> None:
     assert payload["config"]["jesd"]["rx"]["L"] == 2
     assert payload["config"]["jesd"]["obs"]["M"] == 2
     assert payload["config"]["jesd"]["tx"]["F"] == 2
+
+
+# What the ADRV9371 reference design builds from its make variables alone.
+_REFERENCE_DESIGN_MODES = [
+    (rx, obs, tx)
+    for rx in ((4, 2), (2, 1))
+    for obs in ((2, 2), (2, 1))
+    for tx in ((4, 4), (2, 2))
+]
+_PROFILE_ALL_122 = PROFILE_DIR / "profile_TxBW100_ORxBW100_RxBW100.txt"
+
+
+def _mode(pair):
+    return {"M": pair[0], "L": pair[1]}
+
+
+@pytest.mark.parametrize(("rx", "obs", "tx"), _REFERENCE_DESIGN_MODES)
+def test_ad9371_reference_design_modes_resolve_and_solve(rx, obs, tx) -> None:
+    """Every mode the reference design can be built for gets its framing."""
+    _require_new_adijif()
+    try:
+        cfg, summary = resolve_ad9371_jif_config(
+            _PROFILE_ALL_122,
+            solve=True,
+            rx_jesd=_mode(rx),
+            obs_jesd=_mode(obs),
+            tx_jesd=_mode(tx),
+            fpga_options={"ref_clock_constraint": "Unconstrained"},
+        )
+    except Exception as exc:
+        if "CPLEX" in str(exc) or "docplex" in str(exc):
+            pytest.skip(f"CPLEX unavailable: {exc}")
+        raise
+    for link, (m, lanes) in (("rx", rx), ("obs", obs), ("tx", tx)):
+        assert cfg["jesd"][link]["M"] == m
+        assert cfg["jesd"][link]["L"] == lanes
+        assert cfg["jesd"][link]["F"] == 2 * m // lanes
+        assert cfg["jesd"][link]["K"] == 32
+        assert summary["lane_rates_hz"][link] == 122_880_000 * 20 * m // lanes
+    assert summary["solver_succeeded"] is True
+
+
+def test_ad9371_mode_the_profile_cannot_run_is_refused() -> None:
+    """245.76 MSPS of observation data does not fit one lane (9830.4 Mbps)."""
+    _require_new_adijif()
+    with pytest.raises(Exception, match="bit clock too fast|lane rate"):
+        resolve_ad9371_jif_config(PROFILE, obs_jesd={"M": 2, "L": 1})
+
+
+def test_ad9371_modes_that_share_too_many_lanes_are_refused() -> None:
+    """RX on four lanes leaves none for the observation framer."""
+    _require_new_adijif()
+    import adijif
+
+    if not hasattr(adijif.ad9371, "link_problems"):
+        pytest.skip("requires pyadi-jif with the AD9371 cross-link rules")
+    with pytest.raises(ValueError, match="share 4 serializer lanes"):
+        resolve_ad9371_jif_config(_PROFILE_ALL_122, rx_jesd={"M": 4, "L": 4})
+
+
+def test_ad9371_link_mode_is_m_and_l_only() -> None:
+    _require_new_adijif()
+    with pytest.raises(ValueError, match="given as M and L"):
+        resolve_ad9371_jif_config(PROFILE, rx_jesd={"M": 4, "L": 2, "F": 4})
+    with pytest.raises(ValueError, match="no option 'no_such_option'"):
+        resolve_ad9371_jif_config(PROFILE, fpga_options={"no_such_option": 1})

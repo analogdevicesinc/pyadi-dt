@@ -915,6 +915,55 @@ If no explicit mode is set and the framing does not identify exactly one
 mode, ``ConfigError`` is raised instead of silently falling back to hardcoded
 modes.
 
+ADRV937x JESD204 modes
+~~~~~~~~~~~~~~~~~~~~~~
+
+The ADRV9371 reference design is built for one JESD204B mode per link, set by
+make variables (``RX_JESD_M``, ``RX_JESD_L``, ``RX_OS_JESD_M``, ``RX_OS_JESD_L``,
+``TX_JESD_M``, ``TX_JESD_L``).  The AD9371 driver has to be told the same
+mode: it takes the converters (``M``) and the lanes of each link from device
+tree properties and otherwise assumes the default build (RX ``M=4, L=2``,
+observation RX ``M=2, L=2``, TX ``M=4, L=4``).
+
+When ``cfg["jesd"]["rx"]``, ``["obs"]`` (or ``["rx_os"]``) and ``["tx"]`` state
+``M`` and ``L``, the ``ad9371-phy`` node gets, per link:
+
+- ``adi,jesd204-rx-framer-m``, ``adi,jesd204-obs-framer-m``,
+  ``adi,jesd204-deframer-m``;
+- the lane mask (``adi,jesd204-rx-framer-serializer-lanes-enabled``,
+  ``adi,jesd204-obs-framer-serializer-lanes-enabled``,
+  ``adi,jesd204-deframer-deserializer-lanes-enabled``), following the
+  reference design's routing: RX on device lanes 0-1, observation RX on 2-3,
+  TX from lane 0.  ``adrv9009_board`` keys ``rx_lanes_enabled``,
+  ``obs_lanes_enabled`` and ``tx_lanes_enabled`` override them;
+- for RX and TX, the enabled channels (``adi,rx-settings-rx-channels-enable``,
+  ``adi,tx-settings-tx-channels-enable``): both with ``M=4``, the first with
+  ``M=2``.
+
+A mode that disagrees with the XSA's transport-layer cores raises
+``ValueError``.  Linux would boot such a tree: it logs a mismatch, for the TX
+link only, and carries on.
+
+``resolve_ad9371_jif_config`` produces the configuration for a mode:
+
+.. code-block:: python
+
+   from adidt.profiles.ad9371_jif import resolve_ad9371_jif_config
+
+   cfg, summary = resolve_ad9371_jif_config(
+       "profile_TxBW100_ORxBW100_RxBW100.txt",
+       solve=True,
+       rx_jesd={"M": 2, "L": 1},
+       obs_jesd={"M": 2, "L": 1},
+       tx_jesd={"M": 2, "L": 2},
+       fpga_options={"ref_clock_constraint": "Unconstrained"},
+   )
+
+pyadi-jif refuses a combination the device cannot run with the profile, such
+as 245.76 MSPS of observation data on one lane.  ``fpga_options`` are set on
+pyadi-jif's FPGA model before the solve; the default forces the QPLL, which
+only solves when every lane runs at 4915.2 Mbps.
+
 Board override keys
 ~~~~~~~~~~~~~~~~~~~
 

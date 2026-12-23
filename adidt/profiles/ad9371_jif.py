@@ -16,14 +16,43 @@ def _jesd_config(path: Any) -> dict[str, int]:
     return {key: int(getattr(path, key)) for key in _JESD_FIELDS}
 
 
+def _link_jesd(mode: dict[str, int] | None, default: dict[str, int]) -> dict[str, int]:
+    """One link's pyadi-jif mode selector: M and L from *mode*, the rest fixed."""
+    if mode is None:
+        return dict(default)
+    unknown = set(mode) - {"M", "L"}
+    if unknown or set(mode) != {"M", "L"}:
+        raise ValueError(f"An AD9371 link mode is given as M and L, got {sorted(mode)}")
+    return {**default, "M": int(mode["M"]), "L": int(mode["L"])}
+
+
 def resolve_ad9371_jif_config(
-    profile_path: str | Path, *, solve: bool = False
+    profile_path: str | Path,
+    *,
+    solve: bool = False,
+    rx_jesd: dict[str, int] | None = None,
+    obs_jesd: dict[str, int] | None = None,
+    tx_jesd: dict[str, int] | None = None,
+    fpga_options: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Apply a canonical AD9371 profile to pyadi-jif's three-link model.
 
     The returned configuration is accepted directly by :class:`XsaPipeline`.
     When ``solve`` is true, the solved JESD and FPGA settings replace quick-mode
     values and the summary includes the AD9528 output-clock solution.
+
+    ``rx_jesd``, ``obs_jesd`` and ``tx_jesd`` give the converters (``M``) and
+    lanes (``L``) of the primary RX, observation RX and TX link, for an HDL
+    build other than the reference design's default (RX M=4 L=2, observation
+    RX M=2 L=2, TX M=4 L=4).  pyadi-jif refuses a combination the device
+    cannot run with this profile (lane rates, the serializer lanes the two
+    framers share), so a device tree is only generated for a mode that exists.
+
+    ``fpga_options`` are attributes set on pyadi-jif's FPGA model before the
+    solve.  The default forces the QPLL, which solves when every lane runs at
+    40 times the 122.88 MHz reference clock.  The reference design clocks its
+    link layers from clock generators, so for other lane rates pass
+    ``{"ref_clock_constraint": "Unconstrained"}``.
     """
     adijif = importlib.import_module("adijif")
 
@@ -40,12 +69,20 @@ def resolve_ad9371_jif_config(
     system = adijif.system("ad9371", "ad9528", "xilinx", 122_880_000)
     system.converter.apply_profile_settings(
         str(resolved_profile),
-        rx_jesd=_RX_JESD,
-        obs_jesd=_OBS_JESD,
-        tx_jesd=_TX_JESD,
+        rx_jesd=_link_jesd(rx_jesd, _RX_JESD),
+        obs_jesd=_link_jesd(obs_jesd, _OBS_JESD),
+        tx_jesd=_link_jesd(tx_jesd, _TX_JESD),
     )
+    # The device's rules across the three links (pyadi-jif releases that
+    # predate them have no such check on the combined model).
+    system.converter.validate_config()
     system.fpga.setup_by_dev_kit_name("zc706")
-    system.fpga.force_qpll = True
+    for name, value in (
+        {"force_qpll": True} if fpga_options is None else fpga_options
+    ).items():
+        if not hasattr(system.fpga, name):
+            raise ValueError(f"pyadi-jif's FPGA model has no option {name!r}")
+        setattr(system.fpga, name, value)
 
     converter = system.converter
     metadata = converter.get_config()
@@ -62,9 +99,7 @@ def resolve_ad9371_jif_config(
         "adrv9009_board": {
             "ad9371_profile_path": str(resolved_profile),
             "ad9528_vcxo_freq": int(metadata["device_clock"]),
-            "ad9528_jesd204_max_sysref_hz": int(
-                metadata["jesd204_max_sysref_hz"]
-            ),
+            "ad9528_jesd204_max_sysref_hz": int(metadata["jesd204_max_sysref_hz"]),
         },
     }
     summary: dict[str, Any] = {
