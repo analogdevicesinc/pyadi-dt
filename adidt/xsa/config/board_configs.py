@@ -486,6 +486,8 @@ class ADRV9009BoardConfig:
     ad9371_profile_path: Optional[str] = None
     trx_profile_props: Optional[list[Any]] = None
     ad9528_channel_blocks: Optional[list[Any]] = None
+    # System ID core, left with a generic compatible by sdtgen (ADRV937x builder)
+    sysid_label: Optional[str] = None
 
     def __post_init__(self) -> None:
         _validate_non_empty_str(self.spi_bus, "spi_bus")

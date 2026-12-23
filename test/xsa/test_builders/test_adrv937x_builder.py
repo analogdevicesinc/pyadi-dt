@@ -85,6 +85,17 @@ class TestARDV937xBuilder:
         assert "ad9371" in phy.rendered
         assert 'compatible = "adi,ad9371"' in phy.rendered
 
+    def test_system_id_core_is_bound_when_its_label_is_given(self, topo_adrv937x):
+        builder = ADRV937xBuilder()
+        model = builder.build_model(topo_adrv937x, ADRV937X_CFG, "clkc", 15, "gpio")
+        assert not any("axi-sysid" in n for n in model.metadata["extra_nodes_after"])
+        cfg = dict(ADRV937X_CFG, adrv9009_board={"sysid_label": "axi_sysid_0"})
+        model = builder.build_model(topo_adrv937x, cfg, "clkc", 15, "gpio")
+        node = model.metadata["extra_nodes_after"][-1]
+        assert node.startswith("\t&axi_sysid_0 {")
+        assert "/delete-property/ compatible;" in node
+        assert 'compatible = "adi,axi-sysid-1.00.a";' in node
+
 
 def _phy(topology, jesd, board=None):
     cfg = {"jesd": jesd}

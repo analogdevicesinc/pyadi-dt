@@ -854,6 +854,17 @@ class ADRV937xBuilder:
             rx_core_second,
             tx_core_second,
         ]
+        # The system ID core names the HDL build (and, for this design, the
+        # JESD204 mode it was synthesised for) in the kernel log; sdtgen
+        # leaves it with a compatible no driver binds to.
+        sysid_label = board_cfg.get("sysid_label")
+        if sysid_label:
+            extra_after.append(
+                f"\t&{sysid_label} {{\n"
+                "\t\t/delete-property/ compatible;\n"
+                '\t\tcompatible = "adi,axi-sysid-1.00.a";\n'
+                "\t};"
+            )
 
         addr_cells = platform_info(platform).addr_cells
 

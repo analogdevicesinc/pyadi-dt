@@ -944,6 +944,12 @@ A mode that disagrees with the XSA's transport-layer cores raises
 ``ValueError``.  Linux would boot such a tree: it logs a mismatch, for the TX
 link only, and carries on.
 
+The design's system ID core names the mode it was built for
+(``RX:M=4 L=2 ... TX:M=4 L=4 ... RX_OS:M=2 L=2``).  With the ``adrv9009_board``
+key ``sysid_label`` (``axi_sysid_0`` in the ``adrv937x_zc706`` profile) the
+core gets the compatible its Linux driver binds to, and the kernel log shows
+that string at boot.
+
 ``resolve_ad9371_jif_config`` produces the configuration for a mode:
 
 .. code-block:: python
