@@ -491,6 +491,8 @@ class ADRV9009BoardConfig:
     # Data-path GPIOs of the FPGA design (ADRV937x builder): the DAC FIFO's
     # bypass and the two FIR filter enables
     dac_fifo_bypass_gpio: Optional[int] = None
+    # False: keep the bypass GPIO, do not use the FIFO
+    dac_fifo_enable: bool = True
     adc_fir_filter_gpio: Optional[int] = None
     dac_fir_filter_gpio: Optional[int] = None
 

@@ -124,6 +124,11 @@ class TestARDV937xBuilder:
         assert "adi,axi-pl-fifo-enable;" in tx
         assert "plddrbypass-gpios = <&gpio0 114 0>;" in tx
 
+        # left out of the path: the GPIO stays, for the driver to bypass it with
+        _, tx = cores({"dac_fifo_bypass_gpio": 114, "dac_fifo_enable": False})
+        assert "adi,axi-pl-fifo-enable" not in tx
+        assert "plddrbypass-gpios = <&gpio0 114 0>;" in tx
+
 
 def _phy(topology, jesd, board=None):
     cfg = {"jesd": jesd}

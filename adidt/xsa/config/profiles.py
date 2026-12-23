@@ -42,6 +42,7 @@ _ADRV9009_BOARD_ALLOWED_KEYS = {
     "ad9528_channel_blocks",
     "sysid_label",
     "dac_fifo_bypass_gpio",
+    "dac_fifo_enable",
     "adc_fir_filter_gpio",
     "dac_fir_filter_gpio",
     # HMC7044 / dual-transceiver (FMComms8, ADRV9009-ZU11EG SoM) keys

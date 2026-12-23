@@ -392,6 +392,9 @@ class ADRV937xBuilder:
         # buffers through a FIFO that is waiting to be loaded once, and what
         # is transmitted is not the buffer.
         dac_fifo_bypass_gpio = board_cfg.get("dac_fifo_bypass_gpio")
+        # ``dac_fifo_enable = false`` keeps the GPIO and leaves the FIFO out:
+        # the driver then drives the bypass and streams the buffer itself.
+        dac_fifo_enable = bool(board_cfg.get("dac_fifo_enable", True))
         adc_fir_filter_gpio = board_cfg.get("adc_fir_filter_gpio")
         dac_fir_filter_gpio = board_cfg.get("dac_fir_filter_gpio")
         trx_spi_max_frequency = int(board_cfg.get("trx_spi_max_frequency", 25000000))
@@ -775,8 +778,8 @@ class ADRV937xBuilder:
                 else ""
             )
             + (
-                "\t\tadi,axi-pl-fifo-enable;\n"
-                f"\t\tplddrbypass-gpios = <&{gpio_label} {int(dac_fifo_bypass_gpio)} 0>;\n"
+                ("\t\tadi,axi-pl-fifo-enable;\n" if dac_fifo_enable else "")
+                + f"\t\tplddrbypass-gpios = <&{gpio_label} {int(dac_fifo_bypass_gpio)} 0>;\n"
                 if dac_fifo_bypass_gpio is not None
                 else ""
             )
