@@ -385,6 +385,15 @@ class ADRV937xBuilder:
         trx_reset_gpio = int(board_cfg.get("trx_reset_gpio", 106))
         trx_sysref_req_gpio = int(board_cfg.get("trx_sysref_req_gpio", 112))
         ad9528_reset_gpio = int(board_cfg.get("ad9528_reset_gpio", 113))
+        # Data-path GPIOs of the FPGA design, given by the board profile
+        # (ZC706: 114, 115, 116).  The DAC FIFO sits between the DMA and the
+        # transport layer whether or not the tree mentions it: without its
+        # bypass GPIO and ``adi,axi-pl-fifo-enable`` the driver streams cyclic
+        # buffers through a FIFO that is waiting to be loaded once, and what
+        # is transmitted is not the buffer.
+        dac_fifo_bypass_gpio = board_cfg.get("dac_fifo_bypass_gpio")
+        adc_fir_filter_gpio = board_cfg.get("adc_fir_filter_gpio")
+        dac_fir_filter_gpio = board_cfg.get("dac_fir_filter_gpio")
         trx_spi_max_frequency = int(board_cfg.get("trx_spi_max_frequency", 25000000))
         ad9528_vcxo_freq = int(board_cfg.get("ad9528_vcxo_freq", 122880000))
 
@@ -747,7 +756,12 @@ class ADRV937xBuilder:
             f"\t&{rx_core_label} {{\n"
             '\t\tcompatible = "adi,axi-ad9371-rx-1.0";\n'
             "\t\tadi,axi-decimation-core-available;\n"
-            f"\t\tdmas = <&{rx_dma_label} 0>;\n"
+            + (
+                f"\t\tdecimation-gpios = <&{gpio_label} {int(adc_fir_filter_gpio)} 0>;\n"
+                if adc_fir_filter_gpio is not None
+                else ""
+            )
+            + f"\t\tdmas = <&{rx_dma_label} 0>;\n"
             '\t\tdma-names = "rx";\n'
             "\t};"
         )
@@ -755,7 +769,18 @@ class ADRV937xBuilder:
             f"\t&{tx_core_label} {{\n"
             '\t\tcompatible = "adi,axi-ad9371-tx-1.0";\n'
             "\t\tadi,axi-interpolation-core-available;\n"
-            f"\t\tdmas = <&{tx_dma_label} 0>;\n"
+            + (
+                f"\t\tinterpolation-gpios = <&{gpio_label} {int(dac_fir_filter_gpio)} 0>;\n"
+                if dac_fir_filter_gpio is not None
+                else ""
+            )
+            + (
+                "\t\tadi,axi-pl-fifo-enable;\n"
+                f"\t\tplddrbypass-gpios = <&{gpio_label} {int(dac_fifo_bypass_gpio)} 0>;\n"
+                if dac_fifo_bypass_gpio is not None
+                else ""
+            )
+            + f"\t\tdmas = <&{tx_dma_label} 0>;\n"
             '\t\tdma-names = "tx";\n'
             "\t};"
         )

@@ -96,6 +96,34 @@ class TestARDV937xBuilder:
         assert "/delete-property/ compatible;" in node
         assert 'compatible = "adi,axi-sysid-1.00.a";' in node
 
+    def test_data_path_gpios_reach_the_transport_cores(self, topo_adrv937x):
+        builder = ADRV937xBuilder()
+
+        def cores(board):
+            cfg = dict(ADRV937X_CFG, adrv9009_board=board)
+            model = builder.build_model(topo_adrv937x, cfg, "clkc", 15, "gpio0")
+            nodes = model.metadata["extra_nodes_before"]
+            rx = next(n for n in nodes if '"adi,axi-ad9371-rx-1.0"' in n)
+            tx = next(n for n in nodes if '"adi,axi-ad9371-tx-1.0"' in n)
+            return rx, tx
+
+        rx, tx = cores({})
+        assert "gpios" not in rx and "gpios" not in tx
+        assert "adi,axi-pl-fifo-enable" not in tx
+
+        rx, tx = cores(
+            {
+                "dac_fifo_bypass_gpio": 114,
+                "adc_fir_filter_gpio": 115,
+                "dac_fir_filter_gpio": 116,
+            }
+        )
+        assert "decimation-gpios = <&gpio0 115 0>;" in rx
+        assert "interpolation-gpios = <&gpio0 116 0>;" in tx
+        # the FIFO is used, and bypassed through its GPIO when it is not
+        assert "adi,axi-pl-fifo-enable;" in tx
+        assert "plddrbypass-gpios = <&gpio0 114 0>;" in tx
+
 
 def _phy(topology, jesd, board=None):
     cfg = {"jesd": jesd}
