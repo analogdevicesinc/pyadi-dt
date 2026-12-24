@@ -559,6 +559,16 @@ class ADRV937xBuilder:
         )
 
         # --- Clock references for ADXCVR/clkgen (AD9528 output channels) ---
+        # The clock generators take the FPGA reference the AD9528 sends (the
+        # transceivers' "conv" clock), not a fixed clock: the link drivers move
+        # that output when a lane rate needs it, and a generator that does not
+        # see the change leaves its link clock off by the same factor.
+        ps_clk_ref = (
+            f"<&{ps_clk_label} {ps_clk_index}>"
+            if ps_clk_index is not None
+            else f"<&{ps_clk_label}>"
+        )
+        clkgen_clocks = f"<&clk0_ad9528 1>, {ps_clk_ref}"
         rx_clkgen_ref = "<&clk0_ad9528 13>"
         tx_clkgen_ref = "<&clk0_ad9528 13>"
         rx_xcvr_conv_clk_ref = f"<&{rx_clkgen_label}>"
@@ -635,6 +645,7 @@ class ADRV937xBuilder:
                 '\t\tcompatible = "adi,axi-clkgen-2.00.a";\n'
                 "\t\t#clock-cells = <0>;\n"
                 f'\t\tclock-output-names = "{rx_os_clkgen_label}";\n'
+                f"\t\tclocks = {clkgen_clocks};\n"
                 '\t\tclock-names = "clkin1", "s_axi_aclk";\n'
                 "\t};"
             )
@@ -840,6 +851,7 @@ class ADRV937xBuilder:
             '\t\tcompatible = "adi,axi-clkgen-2.00.a";\n'
             "\t\t#clock-cells = <0>;\n"
             f'\t\tclock-output-names = "{rx_clkgen_label}";\n'
+            f"\t\tclocks = {clkgen_clocks};\n"
             '\t\tclock-names = "clkin1", "s_axi_aclk";\n'
             "\t};"
         )
@@ -848,6 +860,7 @@ class ADRV937xBuilder:
             '\t\tcompatible = "adi,axi-clkgen-2.00.a";\n'
             "\t\t#clock-cells = <0>;\n"
             f'\t\tclock-output-names = "{tx_clkgen_label}";\n'
+            f"\t\tclocks = {clkgen_clocks};\n"
             '\t\tclock-names = "clkin1", "s_axi_aclk";\n'
             "\t};"
         )
