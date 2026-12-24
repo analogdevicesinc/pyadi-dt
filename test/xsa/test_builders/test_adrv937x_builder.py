@@ -96,6 +96,26 @@ class TestARDV937xBuilder:
         assert "/delete-property/ compatible;" in node
         assert 'compatible = "adi,axi-sysid-1.00.a";' in node
 
+    def test_clock_generators_take_the_reference_the_ad9528_sends(self, topo_adrv937x):
+        # A fixed clock here hides a change of that AD9528 output from the
+        # generators: the link drivers move it when a lane rate needs it.
+        topo_adrv937x.jesd204_rx.append(
+            Jesd204Instance("axi_ad9371_rx_os_jesd_rx_axi", 0x44AA0000, 2, 0, "", "rx")
+        )
+        model = ADRV937xBuilder().build_model(
+            topo_adrv937x, ADRV937X_CFG, "clkc", 15, "gpio"
+        )
+        clkgens = [
+            n
+            for n in model.metadata["extra_nodes_before"]
+            if '"adi,axi-clkgen-2.00.a"' in n
+        ]
+        assert len(clkgens) == 3
+        for node in clkgens:
+            assert "clocks = <&clk0_ad9528 1>, <&clkc 15>;" in node
+            assert 'clock-names = "clkin1", "s_axi_aclk";' in node
+            assert "misc_clk" not in node
+
     def test_data_path_gpios_reach_the_transport_cores(self, topo_adrv937x):
         builder = ADRV937xBuilder()
 
