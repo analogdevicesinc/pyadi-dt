@@ -15,7 +15,7 @@ The workflow calls a local copy of ``hw-matrix.yml`` (upstream
 The local addition prepares ordinary kernels **before** ``acquire-place``;
 the upstream pre-pytest hook runs after acquisition and cannot do this safely.
 Coordinator place
-metadata supplies the runner routing; ``.github/supported-boards.yml`` filters
+metadata supplies the boards; ``.github/supported-boards.yml`` filters
 supported daughter-board tags. The current allowlist contains ``ad9081``,
 ``adrv9371``, ``adrv9009``, ``adrv9009zu11eg``, and ``daq3``. An allowlist entry
 is not proof that matching hardware is available or validated.
@@ -40,9 +40,43 @@ results without failures or errors; an all-skipped run cannot qualify hardware.
 Runner preparation
 ------------------
 
-Register the self-hosted runner and give it the label selected by the place's
-coordinator ``runner`` tag. It needs access to the coordinator and exporter,
-the board's boot artifacts, and the appropriate FPGA tools.
+No runner is registered for this repository by hand, and the workflow names
+no runner or host. Its jobs name a pool of the lab's CI Runner Orchestrator
+(CRO), which starts a runner for each job on a host that meets the pool's
+requirements and removes it afterwards:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Job
+     - Pool (``runs-on``)
+     - Repository variable that overrides it
+   * - ``preflight``
+     - ``cro-lab-4``
+     - ``HW_PREFLIGHT_POOL``
+   * - ``hw-dynamic`` (one per place)
+     - ``cro-lab-16``
+     - ``HW_POOL``
+
+The orchestrator reaches this repository through a repository integration
+that authenticates with a token (``auth_type: pat``), because its GitHub App
+is installed on another organisation. A place's coordinator ``runner`` tag is
+no longer read.
+
+Any host of the hardware pool can receive any leg, and a job runs as the
+orchestrator's unprivileged job user with a new, empty ``HOME`` (its
+workspace). A pool host therefore provides, outside any home directory:
+
+* ``uv`` on the ``PATH``, and optionally ``UV_CACHE_DIR`` so that packages are
+  downloaded once. The virtual environment under ``~/.cache/adidt-ci`` is
+  built by every job: it holds an editable install of that job's checkout and
+  cannot be shared by legs running at the same time.
+* ``ADIDT_HARDWARE_CONFIG_DIR``, naming a directory with the per-board files
+  described below for every board, and the artifacts those files point at.
+* ``ADIDT_OVERLAY_MODULES_HOST``, the host's own address as the boards see it.
+* SSH access to every exporter for the job user: the labgrid client runs its
+  TFTP agent, ``xsdb`` and file staging on the exporter.
+* Vivado 2025.1 (``sdtgen``) and access to the coordinator and the boards.
 
 ``.github/scripts/install-adidt-venv.sh`` installs the checkout with ``dev``
 extras and checksum-verified CIM v1.2.4 into a Python 3.12 environment at ``~/.cache/adidt-ci/datax-py312-venv``. It also installs the AD9371
@@ -311,7 +345,9 @@ Troubleshooting
 ---------------
 
 * **No matching leg:** inspect the reusable workflow's discovery output,
-  coordinator daughter-board/carrier tags, runner routing, and the allowlist.
+  coordinator daughter-board/carrier tags, and the allowlist.
+* **A job stays queued:** the pool it names does not exist, is paused, or has
+  no host with room. The orchestrator records why each job waits.
 * **Empty or skipped-only test results:** check filename selection, pytest
   feature markers, and missing prerequisites. Do not treat this as a pass.
 * **Wrong tree after boot:** inspect the prepared strategy and staged-file
