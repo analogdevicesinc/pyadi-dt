@@ -12,6 +12,10 @@ BOOTED = """
 			adi,octets-per-frame = <0x04>;
 			phandle = <0x05>;
 		};
+		axi-ad9084-rx-hpc@a4a10000 {
+			compatible = "adi,axi-ad9081-rx-1.0";
+			reg = <0x00 0xa4a10000 0x00 0x2000>;
+		};
 		hsci@bc500000 {
 			compatible = "adi,axi-hsci-1.0.a";
 			reg = <0x00 0xbc500000 0x00 0x40000>;
@@ -104,3 +108,17 @@ def test_tolerated_differences_are_skipped():
         )
         == []
     )
+
+
+def test_node_name_is_compared_where_iio_uses_it():
+    """cf_axi_adc names the IIO device after the node, so a rename matters."""
+    generated = _generated().replace(
+        "axi-ad9084-rx-hpc@a4a10000", "ad_ip_jesd204_tpl_adc@a4a10000"
+    )
+    generated = generated.replace("jesd@a4a90000", "axi_jesd204_rx@a4a90000")
+    assert adi_differences(BOOTED, generated) == [
+        "adi,axi-ad9081-rx-1.0@a4a10000: node name booted=axi-ad9084-rx-hpc"
+        " generated=ad_ip_jesd204_tpl_adc"
+    ]
+    tolerated = ["adi,axi-ad9081-rx-1.0@a4a10000:name"]
+    assert adi_differences(BOOTED, generated, tolerated) == []
