@@ -35,6 +35,8 @@ def test_hardware_venv_installs_and_exposes_sdtgen():
 def test_labgrid_plugins_dependency_is_immutable() -> None:
     # At least #200/#201: BootVPK180 honours power_cycle=False (the VPK180
     # must never be power-cycled) and does not interrupt the SC's autoboot.
+    # At least #222: BootVPK180.restart(devicetree=..., bootargs=...) boots a
+    # generated tree from U-Boot without writing the card.
     dependency = (ROOT / "requirements" / "labgrid.txt").read_text()
 
     assert (
