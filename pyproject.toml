@@ -27,7 +27,7 @@ dependencies = [
     "Click",
     "fdt",
     "fabric",
-    "bcrypt==5.0.0",
+    "bcrypt==5.1.0",
     "rich",
     "numpy",
     "xmltodict",
