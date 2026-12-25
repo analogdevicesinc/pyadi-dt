@@ -396,7 +396,7 @@ jobs:
 
       - name: Setup uv venv
         if: steps.check_direct_env.outputs.skip != 'true'
-        uses: tfcollins/labgrid-plugins/.github/actions/setup-uv-venv@3f6cd9321f2d54edf2110f1d91a3af582ea368d7
+        uses: tfcollins/labgrid-plugins/.github/actions/setup-uv-venv@fcede426033aaebbdf45a0fd04d8a4a0aa062e89
         with:
           venv_dir: ${{ inputs.venv_dir }}
           python_version: "3.12"
@@ -504,7 +504,7 @@ jobs:
           fi
 
       - name: Setup uv venv
-        uses: tfcollins/labgrid-plugins/.github/actions/setup-uv-venv@3f6cd9321f2d54edf2110f1d91a3af582ea368d7
+        uses: tfcollins/labgrid-plugins/.github/actions/setup-uv-venv@fcede426033aaebbdf45a0fd04d8a4a0aa062e89
         with:
           venv_dir: ${{ inputs.venv_dir }}
           python_version: "3.12"
@@ -631,7 +631,7 @@ jobs:
           fi
 
       - name: Setup uv venv
-        uses: tfcollins/labgrid-plugins/.github/actions/setup-uv-venv@3f6cd9321f2d54edf2110f1d91a3af582ea368d7
+        uses: tfcollins/labgrid-plugins/.github/actions/setup-uv-venv@fcede426033aaebbdf45a0fd04d8a4a0aa062e89
         with:
           venv_dir: ${{ inputs.venv_dir }}
           python_version: "3.12"
