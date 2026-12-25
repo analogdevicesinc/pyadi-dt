@@ -28,16 +28,21 @@ on:
         options: ["", "2026_r1"]
   push:
     branches: [main]
+  # No `opened`: a PR created with `hw-test` also fires `labeled`, and both
+  # runs would queue on the same places (one gets cancelled from the queue).
   pull_request:
-    types: [labeled, opened, synchronize, reopened]
+    types: [labeled, synchronize, reopened]
   schedule:
     - cron: "0 8 * * *"
 
 jobs:
   hardware:
+    # A `labeled` event runs only for the hw-test label itself, so adding any
+    # other label to an hw-test PR does not start a second hardware run.
     if: >-
       github.event_name != 'pull_request' ||
-      contains(github.event.pull_request.labels.*.name, 'hw-test')
+      (contains(github.event.pull_request.labels.*.name, 'hw-test') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'hw-test'))
     uses: ./.github/workflows/hw-matrix.yml
     with:
       dynamic_mode: true
