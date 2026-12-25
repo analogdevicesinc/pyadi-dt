@@ -42,8 +42,11 @@ jobs:
     with:
       dynamic_mode: true
       timeout_minutes: 120
-      # Runner routing is owned entirely by the coordinator: each place's
-      # `runner` tag selects its self-hosted runner. No in-repo runner names.
+      # Jobs run on CI Runner Orchestrator (CRO) pools, which start a runner
+      # per job on any lab host that qualifies; no runner or host is named.
+      # The repository variables move a job to another pool without a commit.
+      preflight_pool: ${{ vars.HW_PREFLIGHT_POOL || 'cro-lab-4' }}
+      hardware_pool: ${{ vars.HW_POOL || 'cro-lab-16' }}
       supported_boards_path: >-
         ${{ inputs.kuiper_release == '2026_r1' && '.github/supported-boards-2026r1.yml'
         || '.github/supported-boards.yml' }}
